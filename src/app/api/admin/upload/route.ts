@@ -101,3 +101,6 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+// Allow unlimited file uploads - no size restrictions
+export const maxDuration = 300; // 5 minutes timeout for very large files

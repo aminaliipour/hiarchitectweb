@@ -448,6 +448,9 @@ export async function DELETE(request: NextRequest) {
   }
 }
 
+// Allow unlimited file uploads - no size restrictions
+export const maxDuration = 300; // 5 minutes timeout for very large files
+
 // PATCH - Update coordinates (and optionally location) of a project
 export async function PATCH(request: NextRequest) {
   try {
