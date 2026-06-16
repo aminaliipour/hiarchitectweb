@@ -4,10 +4,6 @@ Allow: /
 # Primary Sitemap - بهینه شده برای های آرشیتکت
 Sitemap: https://hiarchitect.ir/sitemap.xml
 
-# Additional sitemaps for better indexing
-Sitemap: https://hiarchitect.ir/sitemap-images.xml
-Sitemap: https://hiarchitect.ir/sitemap-news.xml
-
 # Disallow admin and api routes from being crawled
 Disallow: /api/
 Disallow: /_next/
