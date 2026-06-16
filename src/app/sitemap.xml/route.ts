@@ -3,6 +3,32 @@ import { connectDB, Project, ProjectImage, ProjectCategory } from '@/lib/databas
 
 export const dynamic = 'force-dynamic';
 
+// تابع کمکی برای فرمت‌دهی آدرس تصاویر و حل مشکل آدرس‌های نامعتبر در سرچ کنسول
+function formatImageUrl(url: string, projectSlug: string): string {
+  if (!url) return '';
+  
+  // ۱. اگر آدرس از قبل کامل است (شروع با http یا https)
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return encodeURI(url);
+  }
+  
+  let cleanUrl = url.trim();
+  
+  // ۲. اگر فقط نام فایل است و فاقد اسلش است
+  if (!cleanUrl.includes('/')) {
+    const safeProjectFolder = projectSlug.replace(/[^a-zA-Z0-9-_]/g, '').toLowerCase();
+    cleanUrl = `/images/projects/${safeProjectFolder}/${cleanUrl}`;
+  }
+  
+  // ۳. اگر آدرس نسبی با images/ شروع شده ولی اسلش ابتدایی ندارد
+  if (cleanUrl.startsWith('images/')) {
+    cleanUrl = '/' + cleanUrl;
+  }
+  
+  const baseUrl = 'https://hiarchitect.ir';
+  return encodeURI(`${baseUrl}${cleanUrl}`);
+}
+
 export async function GET() {
   try {
     // اتصال به دیتابیس
@@ -61,12 +87,10 @@ export async function GET() {
 
       // اگر تصویر شاخص تعریف شده باشد، آن را به عنوان تصویر اول قرار می‌دهیم
       if (project.main_image) {
-        const mainImgUrl = project.main_image.startsWith('http') 
-          ? project.main_image 
-          : `${baseUrl}${project.main_image}`;
+        const mainImgUrl = formatImageUrl(project.main_image, project.slug);
         
         projectImages.push({
-          loc: encodeURI(mainImgUrl),
+          loc: mainImgUrl,
           title: `طراحی و اجرای پروژه ${project.title} - ${categoryName} در لاهیجان`,
           caption: `طراحی داخلی و معماری پروژه مدرن ${project.title} (${categoryName}) واقع در لاهیجان، گیلان توسط شرکت فنی و مهندسی های آرشیتکت`
         });
@@ -75,19 +99,17 @@ export async function GET() {
       // اضافه کردن بقیه تصاویر پروژه با کپشن‌های حاوی کلمات کلیدی
       for (let i = 0; i < dbImages.length; i++) {
         const img = dbImages[i];
-        const imgUrl = img.image_url.startsWith('http') 
-          ? img.image_url 
-          : `${baseUrl}${img.image_url}`;
+        const imgUrl = formatImageUrl(img.image_url, project.slug);
         
         // جلوگیری از تکرار تصویر شاخص
-        if (project.main_image && img.image_url === project.main_image) {
+        if (project.main_image && formatImageUrl(img.image_url, project.slug) === formatImageUrl(project.main_image, project.slug)) {
           continue;
         }
 
         const typeLabel = img.category === 'execution' ? 'اجرا و ساخت' : 'طراحی سه بعدی و پلان';
         
         projectImages.push({
-          loc: encodeURI(imgUrl),
+          loc: imgUrl,
           title: `${typeLabel} پروژه ${project.title} | معمار و آرشیتکت لاهیجان`,
           caption: img.alt_text || `تصویر مربوط به ${typeLabel} پروژه ${project.title} در دسته بندی ${categoryName} - طراحی شده توسط بهترین معماران لاهیجان و شمال ایران در استودیو های آرشیتکت`
         });
