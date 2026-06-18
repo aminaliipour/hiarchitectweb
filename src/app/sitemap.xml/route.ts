@@ -1,210 +1,225 @@
 import { NextResponse } from 'next/server';
-import { connectDB, Project, ProjectImage, ProjectCategory } from '@/lib/database';
+import fs from 'fs';
+import path from 'path';
 
 export const dynamic = 'force-dynamic';
 
-// تابع کمکی برای فرمت‌دهی آدرس تصاویر و حل مشکل آدرس‌های نامعتبر در سرچ کنسول
+const BASE_URL = 'https://hiarchitect.ir';
+const DB_TIMEOUT_MS = 8000;
+
+// XML-escape all special characters — used for ALL content that goes into XML
+function escapeXml(str: string): string {
+  if (!str) return '';
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+// Build an absolute image URL without double-encoding
 function formatImageUrl(url: string, projectSlug: string): string {
   if (!url) return '';
-  
-  // ۱. اگر آدرس از قبل کامل است (شروع با http یا https)
-  if (url.startsWith('http://') || url.startsWith('https://')) {
-    return encodeURI(url);
+  const trimmed = url.trim();
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
   }
-  
-  let cleanUrl = url.trim();
-  
-  // ۲. اگر فقط نام فایل است و فاقد اسلش است
-  if (!cleanUrl.includes('/')) {
-    const safeProjectFolder = projectSlug.replace(/[^a-zA-Z0-9-_]/g, '').toLowerCase();
-    cleanUrl = `/images/projects/${safeProjectFolder}/${cleanUrl}`;
+  let clean = trimmed;
+  if (!clean.includes('/')) {
+    // bare filename → resolve under project folder
+    clean = `/images/projects/${projectSlug}/${clean}`;
+  } else if (clean.startsWith('images/')) {
+    clean = '/' + clean;
   }
-  
-  // ۳. اگر آدرس نسبی با images/ شروع شده ولی اسلش ابتدایی ندارد
-  if (cleanUrl.startsWith('images/')) {
-    cleanUrl = '/' + cleanUrl;
-  }
-  
-  const baseUrl = 'https://hiarchitect.ir';
-  return encodeURI(`${baseUrl}${cleanUrl}`);
+  return `${BASE_URL}${clean}`;
+}
+
+interface ImageEntry {
+  loc: string;
+  title: string;
+  caption: string;
+}
+
+interface PageEntry {
+  url: string;
+  lastmod: string;
+  changefreq: string;
+  priority: string;
+  images: ImageEntry[];
 }
 
 export async function GET() {
+  const currentDate = new Date().toISOString().split('T')[0];
+
+  // ── 1. Read project slugs from the filesystem (always reliable) ──────────
+  const projectsDir = path.join(process.cwd(), 'public', 'images', 'projects');
+  let fsSlugs: string[] = [];
   try {
-    // اتصال به دیتابیس
-    await connectDB();
+    fsSlugs = fs
+      .readdirSync(projectsDir)
+      .filter(item => fs.statSync(path.join(projectsDir, item)).isDirectory());
+  } catch (e) {
+    console.error('Sitemap: could not read projects directory:', e);
+  }
 
-    const baseUrl = 'https://hiarchitect.ir';
-    const currentDate = new Date().toISOString().split('T')[0];
+  // ── 2. Try to enrich with database data (with strict timeout) ────────────
+  const dbProjectMap = new Map<string, any>();
+  const dbImageMap = new Map<string, any[]>(); // projectId → images[]
 
-    // ۱. صفحات استاتیک اصلی سایت
-    const staticPages = [
-      {
-        url: `${baseUrl}/`,
-        lastmod: currentDate,
-        changefreq: 'daily',
-        priority: '1.0',
-        images: [
-          {
-            loc: `${baseUrl}/images/Hi-logo.png`,
-            title: 'شرکت معماری های آرشیتکت | طراحی و اجرای پروژه‌های معماری',
-            caption: 'دفتر معماری های آرشیتکت لاهیجان - ارائه خدمات تخصصی طراحی معماری، دکوراسیون داخلی، نظارت و اجرای پروژه‌های مدرن در لاهیجان و گیلان'
-          },
-          {
-            loc: `${baseUrl}/images/Hi-logo-icon.png`,
-            title: 'آیکون دفتر معماری های آرشیتکت لاهیجان',
-            caption: 'لوگو و نشان تجاری شرکت مهندسی و معماری های آرشیتکت لاهیجان و شمال کشور'
-          }
-        ]
-      },
-      {
-        url: `${baseUrl}/registration`,
-        lastmod: currentDate,
-        changefreq: 'monthly',
-        priority: '0.7',
-        images: []
-      }
-    ];
+  try {
+    const { connectDB, Project, ProjectImage } = await import('@/lib/database');
 
-    // ۲. دریافت پروژه‌های منتشر شده از دیتابیس
-    const dbProjects = await Project.find({ status: 'published' })
-      .populate('category_id', 'name slug')
-      .sort({ created_at: -1 })
-      .lean();
+    await Promise.race([
+      (async () => {
+        await connectDB();
 
-    const projectPages = [];
+        const projects: any[] = await Project.find({ status: 'published' })
+          .populate('category_id', 'name slug')
+          .lean();
 
-    for (const project of dbProjects) {
-      const categoryName = (project.category_id as any)?.name || 'معماری';
-      
-      // دریافت تصاویر گالری برای هر پروژه
-      const dbImages = await ProjectImage.find({ project_id: project._id })
-        .sort({ sort_order: 1 })
-        .lean();
-
-      // ساخت لیست تصاویر سئو شده برای این پروژه
-      const projectImages = [];
-
-      // اگر تصویر شاخص تعریف شده باشد، آن را به عنوان تصویر اول قرار می‌دهیم
-      if (project.main_image) {
-        const mainImgUrl = formatImageUrl(project.main_image, project.slug);
-        
-        projectImages.push({
-          loc: mainImgUrl,
-          title: `طراحی و اجرای پروژه ${project.title} - ${categoryName} در لاهیجان`,
-          caption: `طراحی داخلی و معماری پروژه مدرن ${project.title} (${categoryName}) واقع در لاهیجان، گیلان توسط شرکت فنی و مهندسی های آرشیتکت`
-        });
-      }
-
-      // اضافه کردن بقیه تصاویر پروژه با کپشن‌های حاوی کلمات کلیدی
-      for (let i = 0; i < dbImages.length; i++) {
-        const img = dbImages[i];
-        const imgUrl = formatImageUrl(img.image_url, project.slug);
-        
-        // جلوگیری از تکرار تصویر شاخص
-        if (project.main_image && formatImageUrl(img.image_url, project.slug) === formatImageUrl(project.main_image, project.slug)) {
-          continue;
+        for (const p of projects) {
+          dbProjectMap.set(String(p.slug), p);
         }
 
-        const typeLabel = img.category === 'execution' ? 'اجرا و ساخت' : 'طراحی سه بعدی و پلان';
-        
-        projectImages.push({
-          loc: imgUrl,
-          title: `${typeLabel} پروژه ${project.title} | معمار و آرشیتکت لاهیجان`,
-          caption: img.alt_text || `تصویر مربوط به ${typeLabel} پروژه ${project.title} در دسته بندی ${categoryName} - طراحی شده توسط بهترین معماران لاهیجان و شمال ایران در استودیو های آرشیتکت`
-        });
+        // Fetch all project images in one query
+        const allImages: any[] = await ProjectImage.find({
+          project_id: { $in: projects.map((p: any) => p._id) },
+        })
+          .sort({ sort_order: 1 })
+          .lean();
+
+        for (const img of allImages) {
+          const pid = String(img.project_id);
+          if (!dbImageMap.has(pid)) dbImageMap.set(pid, []);
+          dbImageMap.get(pid)!.push(img);
+        }
+      })(),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error(`DB timeout after ${DB_TIMEOUT_MS}ms`)),
+          DB_TIMEOUT_MS
+        )
+      ),
+    ]);
+  } catch (err) {
+    console.warn(
+      'Sitemap: DB unavailable – using filesystem slugs only:',
+      (err as Error).message
+    );
+  }
+
+  // ── 3. Build pages ────────────────────────────────────────────────────────
+  const staticPages: PageEntry[] = [
+    {
+      url: `${BASE_URL}/`,
+      lastmod: currentDate,
+      changefreq: 'daily',
+      priority: '1.0',
+      images: [],
+    },
+    {
+      url: `${BASE_URL}/registration`,
+      lastmod: currentDate,
+      changefreq: 'monthly',
+      priority: '0.7',
+      images: [],
+    },
+  ];
+
+  // Combine filesystem slugs + any extra slugs only in DB
+  const allSlugs = new Set<string>([
+    ...fsSlugs,
+    ...Array.from(dbProjectMap.keys()),
+  ]);
+
+  const projectPages: PageEntry[] = Array.from(allSlugs).map(slug => {
+    const dbProject = dbProjectMap.get(slug);
+    const categoryName = (dbProject?.category_id as any)?.name || 'معماری';
+    const images: ImageEntry[] = [];
+
+    if (dbProject) {
+      // Main image first
+      if (dbProject.main_image) {
+        const imgUrl = formatImageUrl(dbProject.main_image, slug);
+        if (imgUrl) {
+          images.push({
+            loc: imgUrl,
+            title: `طراحی و اجرای پروژه ${dbProject.title} - ${categoryName} در لاهیجان`,
+            caption: `طراحی داخلی و معماری پروژه ${dbProject.title} (${categoryName}) در لاهیجان توسط های آرشیتکت`,
+          });
+        }
       }
 
-      // افزودن صفحه پروژه به لیست نهایی
-      projectPages.push({
-        url: `${baseUrl}/project/${project.slug}`,
-        lastmod: project.updated_at 
-          ? new Date(project.updated_at).toISOString().split('T')[0] 
-          : currentDate,
-        changefreq: 'weekly',
-        priority: '0.85',
-        images: projectImages
-      });
+      // Gallery images
+      const galleryImages = dbImageMap.get(String(dbProject._id)) || [];
+      for (const img of galleryImages) {
+        const imgUrl = formatImageUrl(img.image_url, slug);
+        if (!imgUrl) continue;
+        if (images.some(i => i.loc === imgUrl)) continue; // skip duplicate
+        const typeLabel =
+          img.category === 'execution' ? 'اجرا و ساخت' : 'طراحی سه بعدی و پلان';
+        images.push({
+          loc: imgUrl,
+          title: `${typeLabel} پروژه ${dbProject.title} | معمار و آرشیتکت لاهیجان`,
+          caption:
+            img.alt_text ||
+            `تصویر ${typeLabel} پروژه ${dbProject.title} در ${categoryName} - های آرشیتکت لاهیجان`,
+        });
+      }
     }
 
-    const allPages = [...staticPages, ...projectPages];
+    return {
+      url: `${BASE_URL}/project/${slug}`,
+      lastmod: dbProject?.updated_at
+        ? new Date(dbProject.updated_at).toISOString().split('T')[0]
+        : currentDate,
+      changefreq: 'weekly',
+      priority: '0.85',
+      images: images.slice(0, 1000),
+    };
+  });
 
-    // ۳. ساخت فایل XML با تگ‌های تصویر گوگل
-    let xmlUrls = '';
-    
-    for (const page of allPages) {
-      let imageXml = '';
-      if (page.images && page.images.length > 0) {
-        // گوگل در هر URL حداکثر ۱۰۰۰ تصویر را در نقشه سایت پشتیبانی می‌کند
-        const slicedImages = page.images.slice(0, 1000);
-        for (const img of slicedImages) {
-          imageXml += `
+  const allPages = [...staticPages, ...projectPages];
+
+  // ── 4. Generate XML ───────────────────────────────────────────────────────
+  const hasImages = projectPages.some(p => p.images.length > 0);
+
+  let xmlUrls = '';
+  for (const page of allPages) {
+    let imageXml = '';
+    if (hasImages && page.images.length > 0) {
+      for (const img of page.images) {
+        imageXml += `
     <image:image>
-      <image:loc>${img.loc}</image:loc>
+      <image:loc>${escapeXml(img.loc)}</image:loc>
       <image:title>${escapeXml(img.title)}</image:title>
       <image:caption>${escapeXml(img.caption)}</image:caption>
     </image:image>`;
-        }
       }
+    }
 
-      xmlUrls += `  <url>
-    <loc>${page.url}</loc>
+    xmlUrls += `  <url>
+    <loc>${escapeXml(page.url)}</loc>
     <lastmod>${page.lastmod}</lastmod>
     <changefreq>${page.changefreq}</changefreq>
     <priority>${page.priority}</priority>${imageXml}
   </url>\n`;
-    }
+  }
 
-    const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
-        xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9
-        http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd
-        http://www.google.com/schemas/sitemap-image/1.1
-        http://www.google.com/schemas/sitemap-image/1.1/sitemap-image.xsd">
+  const imageNs = hasImages
+    ? `\n        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"`
+    : '';
+
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${imageNs}>
 ${xmlUrls}</urlset>`;
 
-    return new NextResponse(sitemap, {
-      headers: {
-        'Content-Type': 'application/xml; charset=utf-8',
-        'Cache-Control': 'public, max-age=86400, must-revalidate'
-      }
-    });
-
-  } catch (error) {
-    console.error('Sitemap generation error:', error);
-    // در صورت وجود خطا، یک نقشه سایت پایه‌ای بازمی‌گردانیم تا گوگل خطا نگیرد
-    const fallbackDate = new Date().toISOString().split('T')[0];
-    const fallbackSitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://hiarchitect.ir/</loc>
-    <lastmod>${fallbackDate}</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
-  </url>
-</urlset>`;
-    
-    return new NextResponse(fallbackSitemap, {
-      headers: {
-        'Content-Type': 'application/xml; charset=utf-8',
-        'Cache-Control': 'no-store, no-cache, must-revalidate'
-      }
-    });
-  }
-}
-
-// تابع کمکی برای فرار از کاراکترهای خاص در XML
-function escapeXml(unsafe: string): string {
-  return unsafe.replace(/[<>&'"]/g, (c) => {
-    switch (c) {
-      case '<': return '&lt;';
-      case '>': return '&gt;';
-      case '&': return '&amp;';
-      case '\'': return '&apos;';
-      case '"': return '&quot;';
-      default: return c;
-    }
+  return new NextResponse(sitemap, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600, must-revalidate',
+    },
   });
 }
