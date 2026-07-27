@@ -146,14 +146,14 @@ export default function HeroSliderSimple() {
                 transition={{ delay: 0.3, duration: 0.8 }}
                 className="text-center"
               >
-                <h1
+                <p
                   className="mb-4 text-5xl font-bold text-white md:text-7xl lg:text-8xl"
                   style={{
                     textShadow: '2px 2px 4px rgba(0,0,0,0.8)'
                   }}
                 >
                   {currentSlideData.title}
-                </h1>
+                </p>
 
                 {/* Show clickable indicator if project link exists */}
                 {currentSlideData.projectSlug && (

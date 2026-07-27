@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ServiceWorkerRegister } from "./components/ServiceWorkerRegister";
+import LocalBusinessSchema from "./components/local-business-schema";
 
 // const geistSans = Geist({
 //   variable: "--font-geist-sans",
@@ -347,7 +348,7 @@ export default function RootLayout({
           "longitude": 50.0017
         },
         "url": "https://hiarchitect.ir",
-        "telephone": "+98-xxx-xxx-xxxx",
+        "telephone": "+98-13-XXXXXXXX",
         "priceRange": "متوسط تا بالا",
         "openingHours": [
           "Mo-Th 08:00-17:00",
@@ -374,6 +375,8 @@ export default function RootLayout({
             __html: JSON.stringify(structuredData),
           }}
         />
+        {/* Dedicated LocalBusiness schema — provides geo, phone, and hours for Local Pack */}
+        <LocalBusinessSchema />
         <meta name="google-site-verification" content="your-verification-code" />
 
         {/* اطلاعات اضافی برای SEO */}

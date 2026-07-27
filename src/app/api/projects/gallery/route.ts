@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
 
         // Find project by slug
         const { Project } = await import('../../../lib/database');
-        const project = await Project.findOne({ slug }).lean();
+        const project = await Project.findOne({ slug }).lean() as any;
 
         if (!project) {
             return NextResponse.json(
@@ -32,26 +32,33 @@ export async function GET(request: NextRequest) {
             .sort({ category: 1, sort_order: 1 })
             .lean();
 
+        // Determine main image: prefer Project.main_image, fallback to first image
+        const mainImageUrl: string = project.main_image || (images[0] as any)?.image_url || '';
+        const mainImageFilename = mainImageUrl.split('/').pop() || '';
+
         // Format the response to match frontend expectations
-        const formattedImages = images.map((img: any, index: number) => {
-            // Extract filename from image_url
+        const formattedImages = images.map((img: any) => {
             const filename = img.image_url.split('/').pop() || '';
+            const isMain = mainImageFilename
+                ? filename === mainImageFilename
+                : img.image_url === mainImageUrl;
 
             return {
-                filename: filename,
+                filename,
                 url: img.image_url,
-                isMainImage: index === 0, // First image is main image
-                category: img.category || 'design', // Include category, default to design
+                isMainImage: isMain,
+                category: img.category || 'design',
                 uploadedAt: img.created_at?.toISOString() || new Date().toISOString(),
                 size: 0,
-                lastModified: img.created_at?.toISOString() || new Date().toISOString()
+                lastModified: img.created_at?.toISOString() || new Date().toISOString(),
             };
         });
 
         return NextResponse.json({
             success: true,
             gallery: formattedImages,
-            total: formattedImages.length
+            mainImage: mainImageFilename,   // used by project-grid.tsx
+            total: formattedImages.length,
         });
     } catch (error) {
         console.error('Get project gallery error:', error);

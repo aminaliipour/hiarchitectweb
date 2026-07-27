@@ -128,19 +128,20 @@ export default function ProjectGrid() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-100px" }}
             transition={{ duration: 1.2, ease: "easeOut" }}
-            className="text-5xl md:text-6xl font-light mb-6"
+            className="text-4xl md:text-5xl lg:text-6xl font-bold mb-4"
           >
-            <span className="font-thin">نمونه</span>{" "}
-            <span className="text-[#D4AF37] font-normal">پروژه ها</span>
+            <span className="text-white">پروژه‌های انجام شده در </span>
+            <span className="text-[#D4AF37]">لاهیجان و گیلان</span>
           </motion.h2>
+          <div className="w-20 h-1 bg-[#D4AF37] mx-auto rounded-full mb-6" />
           <motion.p 
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-50px" }}
             transition={{ duration: 1, delay: 0.3, ease: "easeOut" }}
-            className="text-xl text-gray-400 max-w-2xl mx-auto"
+            className="text-lg md:text-xl text-gray-400 max-w-2xl mx-auto"
           >
-            مجموعه‌ای از پروژه‌های معماری که توسط تیم ما طراحی و اجرا شده است
+            مجموعه‌ای از طراحی‌های معماری، دکوراسیون داخلی و اجرای پروژه‌های ساختمانی در لاهیجان و سراسر گیلان
           </motion.p>
         </div>
 

@@ -1,88 +1,125 @@
-"use client";
-import { useState, useEffect } from "react";
-import dynamic from "next/dynamic";
-import HeroSliderSimple from "./components/hero-slider-simple"
-import ProjectGrid from "./components/project-grid"
-import DesignStudio from "./components/design-studio"
-import Community from "./components/community"
-import Contact from "./components/contact"
-import Footer from "./components/footer"
-import Navigation from "./components/navigation"
+import type { Metadata } from "next";
+import HeroSliderSimple from "./components/hero-slider-simple";
+import ProjectGrid from "./components/project-grid";
+import DesignStudio from "./components/design-studio";
+import Community from "./components/community";
+import Contact from "./components/contact";
+import Footer from "./components/footer";
+import Navigation from "./components/navigation";
+import LandingOverlay from "./components/landing-overlay";
+import TimelineClient from "./components/timeline-client";
 
-// Dynamically import Timeline to avoid hydration issues with Framer Motion
-const Timeline = dynamic(() => import("./components/timeline"), {
-  ssr: false,
-  loading: () => (
-    <section id="timeline" className="relative bg-black py-24">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-16">
-          <h2 className="text-4xl font-bold text-white mb-4">سفر ما</h2>
-          <p className="text-gray-400 max-w-2xl mx-auto">
-            مسیری که طی کرده‌ایم و ماحصل تجربه‌هایمان
-          </p>
-        </div>
-        <div className="flex items-center justify-center min-h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-yellow-500"></div>
-        </div>
-      </div>
-    </section>
-  )
-})
-import LandingNew from "./components/landing-new"
-import { AnimatePresence } from "framer-motion"
+export const metadata: Metadata = {
+  // ── Core ──────────────────────────────────────────────────────────────────
+  title: "دفتر معماری در لاهیجان | طراحی و اجرای پروژه - های آرشیتکت",
+  description:
+    "های آرشیتکت — دفتر تخصصی معماری و طراحی داخلی در لاهیجان. " +
+    "ارائه خدمات طراحی معماری مسکونی و تجاری، دکوراسیون داخلی، طراحی ویلا، " +
+    "نظارت مهندسی و مشاوره ساخت‌وساز در لاهیجان و سراسر استان گیلان.",
+
+  // ── Open Graph ─────────────────────────────────────────────────────────────
+  openGraph: {
+    type: "website",
+    locale: "fa_IR",
+    url: "https://hiarchitect.ir",
+    siteName: "های آرشیتکت",
+    title: "دفتر معماری در لاهیجان | طراحی و اجرای پروژه - های آرشیتکت",
+    description:
+      "های آرشیتکت — دفتر تخصصی معماری و طراحی داخلی در لاهیجان. " +
+      "خدمات طراحی معماری، دکوراسیون داخلی، طراحی ویلا و مشاوره ساخت‌وساز در لاهیجان و گیلان.",
+    images: [
+      {
+        url: "https://hiarchitect.ir/images/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: "های آرشیتکت — دفتر معماری در لاهیجان",
+      },
+    ],
+  },
+
+  // ── Twitter / X ────────────────────────────────────────────────────────────
+  twitter: {
+    card: "summary_large_image",
+    title: "دفتر معماری در لاهیجان | های آرشیتکت",
+    description:
+      "خدمات تخصصی طراحی معماری، دکوراسیون داخلی و نظارت مهندسی در لاهیجان و گیلان.",
+    images: ["https://hiarchitect.ir/images/og-image.jpg"],
+  },
+
+  // ── Local SEO keywords ─────────────────────────────────────────────────────
+  keywords: [
+    "دفتر معماری لاهیجان",
+    "طراحی معماری لاهیجان",
+    "معمار لاهیجان",
+    "آرشیتکت لاهیجان",
+    "های آرشیتکت",
+    "طراحی داخلی لاهیجان",
+    "دکوراسیون داخلی گیلان",
+    "طراحی ویلا لاهیجان",
+    "طراحی ویلا گیلان",
+    "نظارت مهندسی لاهیجان",
+    "مشاوره ساخت‌وساز گیلان",
+    "طراحی مسکونی لاهیجان",
+    "طراحی تجاری گیلان",
+  ],
+
+  // ── Canonical & robots ────────────────────────────────────────────────────
+  alternates: {
+    canonical: "https://hiarchitect.ir",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-snippet": -1,
+      "max-image-preview": "large",
+      "max-video-preview": -1,
+    },
+  },
+};
 
 export default function Home() {
-  const [showLanding, setShowLanding] = useState(true);
-
-  const handleEnterSite = () => {
-    setShowLanding(false);
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem('hasVisited', 'true');
-    }
-  };
-
-  // Check if user has already visited and handle direct navigation
-  useEffect(() => {
-    // Check if we're in the browser environment
-    if (typeof window === 'undefined') return;
-    
-    const hasVisited = sessionStorage.getItem('hasVisited');
-    const hasHash = window.location.hash;
-    
-    if (hasVisited || hasHash) {
-      setShowLanding(false);
-      
-      // If there's a hash, scroll to it after landing is hidden
-      if (hasHash) {
-        setTimeout(() => {
-          const hash = hasHash.substring(1);
-          const element = document.getElementById(hash);
-          if (element) {
-            element.scrollIntoView({ behavior: 'smooth' });
-          }
-        }, 100);
-      }
-    }
-  }, []);
-
   return (
     <>
-      <AnimatePresence mode="wait">
-        {showLanding ? (
-          <LandingNew key="landing" onEnter={handleEnterSite} />
-        ) : (
-          <main key="main" className="relative min-h-screen overflow-hidden bg-black text-white">
-            <Navigation />
-            <HeroSliderSimple />
-            <ProjectGrid />
-            <Timeline />
-            <DesignStudio />
-            <Community />
-            <Contact />
-            <Footer />
-          </main>
-        )}
-      </AnimatePresence>
+      {/* Landing overlay — shown on first visit, covers the main content client-side */}
+      <LandingOverlay />
+
+      <main className="relative min-h-screen overflow-hidden bg-black text-white">
+        <Navigation />
+
+        {/* ═══ Hero Section ══════════════════════════════════════════════════
+            SEO-optimized H1 overlaid at the top of the full-screen slider.
+            pointer-events-none ensures the slider remains interactive.
+        ═══════════════════════════════════════════════════════════════════ */}
+        <section aria-labelledby="hero-heading" className="relative">
+          <div className="absolute inset-x-0 top-0 z-20 pt-24 md:pt-32 pb-12 bg-gradient-to-b from-black/80 via-black/40 to-transparent pointer-events-none text-center px-4">
+            <h1
+              id="hero-heading"
+              className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-white leading-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]"
+            >
+             دفتر معماری های آرشیتکت  لاهیجان
+            </h1>
+            <p className="mt-3 text-sm sm:text-base md:text-lg text-[#D4AF37] font-medium tracking-widest drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+              طراحی معماری&nbsp;&nbsp;•&nbsp;&nbsp;دکوراسیون داخلی&nbsp;&nbsp;•&nbsp;&nbsp;نظارت بر اجرا
+            </p>
+          </div>
+          <HeroSliderSimple />
+        </section>
+
+        {/* ═══ Projects Section ══════════════════════════════════════════════
+            Semantic section with SEO H2 and a responsive Tailwind CSS grid.
+            Project cards are rendered by ProjectGrid.
+        ═══════════════════════════════════════════════════════════════════ */}
+        <ProjectGrid />
+
+        <TimelineClient />
+        <DesignStudio />
+        <Community />
+        <Contact />
+        <Footer />
+      </main>
     </>
-  )
+  );
 }
