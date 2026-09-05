@@ -1,24 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTokenFromRequest, verifyToken } from '../../../lib/auth';
+import { checkAuth } from '../../../lib/auth';
 import { connectDB, Member, MemberFile } from '@/lib/database';
 import mongoose from 'mongoose';
 import path from 'path';
 import fs from 'fs';
-
-// Helper function to check authentication
-async function checkAuth(request: NextRequest) {
-  const token = getTokenFromRequest(request);
-  if (!token) {
-    throw new Error('احراز هویت نشده');
-  }
-
-  const payload = verifyToken(token);
-  if (!payload) {
-    throw new Error('توکن نامعتبر');
-  }
-
-  return payload;
-}
 
 // Helper function to delete member's folder and files
 async function deleteMemberFolderByKeys(nationalCode?: string, firstName?: string, lastName?: string) {

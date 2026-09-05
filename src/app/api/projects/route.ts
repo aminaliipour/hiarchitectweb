@@ -1,41 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB, Project, ProjectCategory, ProjectImage, User } from '@/lib/database';
-import { getTokenFromRequest, verifyToken } from '../../lib/auth';
+import { checkAuth } from '../../lib/auth';
 import fs from 'fs';
 import path from 'path';
 import mongoose from 'mongoose';
-
-// Helper function to check authentication
-async function checkAuth(request: NextRequest) {
-  // First try JWT token (Authorization header or auth-token cookie)
-  const token = getTokenFromRequest(request);
-  if (token) {
-    const payload = verifyToken(token);
-    if (!payload) {
-      throw new Error('توکن نامعتبر');
-    }
-
-    return payload;
-  }
-
-  // Fallback for legacy sessions: check admin_logged cookie
-  const adminLogged = request.cookies.get('admin_logged')?.value === 'true';
-  if (adminLogged) {
-    // Find an admin user to use as payload (DB already connected before calling checkAuth)
-    const adminUser = await User.findOne({ role: 'admin' }).lean();
-    if (!adminUser) {
-      throw new Error('احراز هویت نشده');
-    }
-
-    return {
-      userId: adminUser._id.toString(),
-      email: adminUser.email,
-      role: adminUser.role
-    } as any;
-  }
-
-  throw new Error('احراز هویت نشده');
-}
 
 // GET - Get all projects or specific project
 export async function GET(request: NextRequest) {

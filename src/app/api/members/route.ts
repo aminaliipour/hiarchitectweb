@@ -1,21 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTokenFromRequest, verifyToken } from '../../lib/auth';
+import { checkAuth } from '../../lib/auth';
 import { connectDB, Member } from '@/lib/database';
-
-// Helper function to check authentication
-async function checkAuth(request: NextRequest) {
-  const token = getTokenFromRequest(request);
-  if (!token) {
-    throw new Error('احراز هویت نشده');
-  }
-
-  const payload = verifyToken(token);
-  if (!payload) {
-    throw new Error('توکن نامعتبر');
-  }
-
-  return payload;
-}
 
 // GET - Get all members
 export async function GET(request: NextRequest) {

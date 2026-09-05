@@ -1,21 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB, ProjectCategory, Project } from '@/lib/database';
-import { getTokenFromRequest, verifyToken } from '../../../lib/auth';
-
-// Helper function to check authentication
-async function checkAuth(request: NextRequest) {
-  const token = getTokenFromRequest(request);
-  if (!token) {
-    throw new Error('احراز هویت نشده');
-  }
-
-  const payload = verifyToken(token);
-  if (!payload) {
-    throw new Error('توکن نامعتبر');
-  }
-
-  return payload;
-}
+import { checkAuth } from '../../../lib/auth';
 
 // GET - Get all categories (public access for form dropdowns)
 export async function GET() {
@@ -93,14 +78,14 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Create category error:', error);
-    if (error instanceof Error && error.message.includes('احراز هویت')) {
+    if (error instanceof Error && (error.message.includes('احراز هویت') || error.message.includes('توکن'))) {
       return NextResponse.json(
         { error: error.message },
         { status: 401 }
       );
     }
     return NextResponse.json(
-      { error: 'خطا در ایجاد دسته‌بندی' },
+      { error: error instanceof Error ? error.message : 'خطا در ایجاد دسته‌بندی' },
       { status: 500 }
     );
   }
@@ -147,17 +132,16 @@ export async function DELETE(request: NextRequest) {
       success: true,
       message: 'دسته‌بندی با موفقیت حذف شد'
     });
-
   } catch (error) {
     console.error('Delete category error:', error);
-    if (error instanceof Error && error.message.includes('احراز هویت')) {
+    if (error instanceof Error && (error.message.includes('احراز هویت') || error.message.includes('توکن'))) {
       return NextResponse.json(
         { error: error.message },
         { status: 401 }
       );
     }
     return NextResponse.json(
-      { error: 'خطا در حذف دسته‌بندی' },
+      { error: error instanceof Error ? error.message : 'خطا در حذف دسته‌بندی' },
       { status: 500 }
     );
   }

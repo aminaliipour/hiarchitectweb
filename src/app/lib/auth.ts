@@ -42,6 +42,29 @@ export function getTokenFromRequest(request: NextRequest): string | null {
   return null;
 }
 
+export async function checkAuth(request: NextRequest): Promise<AuthPayload> {
+  // First try JWT token (Authorization header or auth-token cookie)
+  const token = getTokenFromRequest(request);
+  if (token) {
+    const payload = verifyToken(token);
+    if (payload) {
+      return payload;
+    }
+  }
+
+  // Fallback for cookie-based session: check admin_logged cookie
+  const adminLogged = request.cookies.get('admin_logged')?.value === 'true';
+  if (adminLogged) {
+    return {
+      userId: 'admin',
+      email: 'admin@hiarchitect.ir',
+      role: 'admin'
+    };
+  }
+
+  throw new Error('احراز هویت نشده');
+}
+
 export function createAuthResponse(
   response: NextResponse,
   token: string

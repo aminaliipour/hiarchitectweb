@@ -1,40 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB, Project, ProjectImage, User } from '@/lib/database';
-import { getTokenFromRequest, verifyToken } from '../../../lib/auth';
+import { checkAuth } from '../../../lib/auth';
 import fs from 'fs';
 import path from 'path';
-
-// Helper function to check authentication
-async function checkAuth(request: NextRequest) {
-    // First try JWT token (Authorization header or auth-token cookie)
-    const token = getTokenFromRequest(request);
-    if (token) {
-        const payload = verifyToken(token);
-        if (payload) {
-            return payload;
-        }
-    }
-
-    // Fallback for legacy sessions: check admin_logged cookie
-    const adminLogged = request.cookies.get('admin_logged')?.value === 'true';
-    if (adminLogged) {
-        // Find an admin user to use as payload (DB should be already connected before calling checkAuth)
-        try {
-            const adminUser = await User.findOne({ role: 'admin' }).lean();
-            if (adminUser) {
-                return {
-                    userId: adminUser._id.toString(),
-                    email: adminUser.email,
-                    role: adminUser.role
-                } as any;
-            }
-        } catch (err) {
-            console.log('Could not find admin user');
-        }
-    }
-
-    throw new Error('احراز هویت نشده');
-}
 
 // GET - Get images for a project
 export async function GET(request: NextRequest) {

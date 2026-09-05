@@ -1,33 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTokenFromRequest, verifyToken } from '../../../lib/auth';
+import { checkAuth } from '../../../lib/auth';
 import { connectDB, Project, ProjectImage } from '@/lib/database';
 import mongoose from 'mongoose';
 import fs from 'fs';
 import path from 'path';
-
-// Helper function to check authentication
-async function checkAuth(request: NextRequest) {
-  console.log('🔍 Authentication check started');
-
-  const token = getTokenFromRequest(request);
-  console.log('Token found:', token ? 'YES' : 'NO');
-
-  if (!token) {
-    console.log('❌ No token found');
-    throw new Error('احراز هویت نشده');
-  }
-
-  const payload = verifyToken(token);
-  console.log('Token verification result:', payload ? 'VALID' : 'INVALID');
-
-  if (!payload) {
-    console.log('❌ Invalid token');
-    throw new Error('توکن نامعتبر');
-  }
-
-  console.log('✅ Authentication successful');
-  return payload;
-}
 
 // PUT - Update project
 export async function PUT(

@@ -1,28 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB, Project, ProjectImage } from '@/lib/database';
-import { getTokenFromRequest, verifyToken } from '../../../lib/auth';
+import { checkAuth } from '../../../lib/auth';
 
 // DELETE - Clear all projects (requires password for safety)
 export async function DELETE(request: NextRequest) {
     try {
         await connectDB();
-
-        // Get authentication token
-        const token = getTokenFromRequest(request);
-        if (!token) {
-            return NextResponse.json(
-                { error: 'احراز هویت نشده' },
-                { status: 401 }
-            );
-        }
-
-        const payload = verifyToken(token);
-        if (!payload) {
-            return NextResponse.json(
-                { error: 'توکن نامعتبر' },
-                { status: 401 }
-            );
-        }
+        await checkAuth(request);
 
         // Get confirmation password from request body
         let body;

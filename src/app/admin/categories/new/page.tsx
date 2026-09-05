@@ -33,8 +33,8 @@ export default function NewCategoryPage() {
         alert('دسته‌بندی با موفقیت اضافه شد!');
         router.push('/admin/categories');
       } else {
-        const error = await response.json();
-        alert(`خطا: ${error.message || 'مشکلی در ایجاد دسته‌بندی رخ داد'}`);
+        const data = await response.json().catch(() => ({}));
+        alert(`خطا: ${data.error || data.message || 'مشکلی در ایجاد دسته‌بندی رخ داد'}`);
       }
     } catch (error) {
       console.error('خطا در ارسال فرم:', error);

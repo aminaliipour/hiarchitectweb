@@ -58,8 +58,8 @@ export default function AdminCategoriesPage() {
         setCategories(categories.filter(cat => cat.id !== id));
         alert('دسته‌بندی با موفقیت حذف شد');
       } else {
-        const error = await response.json();
-        alert(`خطا در حذف: ${error.message}`);
+        const error = await response.json().catch(() => ({}));
+        alert(`خطا در حذف: ${error.error || error.message || 'مشکلی رخ داد'}`);
       }
     } catch (error) {
       console.error('خطا در حذف دسته‌بندی:', error);

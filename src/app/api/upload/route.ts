@@ -1,20 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTokenFromRequest, verifyToken } from '../../lib/auth';
-
-// Helper function to check authentication
-async function checkAuth(request: NextRequest) {
-  const token = getTokenFromRequest(request);
-  if (!token) {
-    throw new Error('احراز هویت نشده');
-  }
-
-  const payload = verifyToken(token);
-  if (!payload) {
-    throw new Error('توکن نامعتبر');
-  }
-
-  return payload;
-}
+import { checkAuth } from '../../lib/auth';
 
 // POST - Upload image (Unlimited size and type)
 export async function POST(request: NextRequest) {
