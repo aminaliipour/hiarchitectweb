@@ -250,10 +250,10 @@ export default function ProjectGrid() {
             Array.from({ length: 8 }).map((_, index) => (
               <div
                 key={index}
-                className="group relative cursor-pointer overflow-hidden bg-gray-900 rounded-lg animate-pulse"
-                style={{ aspectRatio: gridSize === "large" ? "16/10" : "4/3" }}
+                className="group relative cursor-pointer overflow-hidden bg-gray-900 rounded-lg animate-pulse h-0"
+                style={{ paddingBottom: gridSize === "large" ? "62.5%" : "75%" }}
               >
-                <div className="w-full h-full bg-gray-800"></div>
+                <div className="absolute inset-0 bg-gray-800"></div>
                 <div className="absolute top-4 right-4 bg-gray-700 px-3 py-1 rounded-full w-16 h-6"></div>
               </div>
             ))
@@ -299,10 +299,10 @@ export default function ProjectGrid() {
                 delay: index * 0.15,
                 ease: "easeOut"
               }}
-              className="group relative cursor-pointer overflow-hidden bg-gray-900 rounded-lg"
-              style={{ aspectRatio: gridSize === "large" ? "16/10" : "4/3" }}
+              className="group relative cursor-pointer overflow-hidden bg-gray-900 rounded-lg h-0"
+              style={{ paddingBottom: gridSize === "large" ? "62.5%" : "75%" }}
             >
-              <Link href={`/project/${project.slug}`} className="block w-full h-full">
+              <Link href={`/project/${project.slug}`} className="absolute inset-0 block w-full h-full">
                 <div className="relative w-full h-full">
                   <Image
                     src={project.main_image || '/images/Hi-logo.png'}

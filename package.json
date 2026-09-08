@@ -5,6 +5,15 @@
   "engines": {
     "node": ">=18.0.0"
   },
+  "browserslist": [
+    "defaults",
+    "not dead",
+    "> 0.2%",
+    "Chrome >= 38",
+    "Safari >= 9",
+    "iOS >= 9",
+    "not op_mini all"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -45,6 +54,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "autoprefixer": "^10.5.5",
     "eslint": "^10.0.1",
     "eslint-config-next": "^16.1.6",
     "postcss": "^8",
