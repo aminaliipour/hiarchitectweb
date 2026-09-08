@@ -11,7 +11,6 @@
 !.yarn/versions
 
 # package locks - let Liara handle dependency resolution
-package-lock.json
 yarn.lock
 
 # testing
