@@ -12,7 +12,7 @@ import { Instagram, Phone, Mail, MapPin, MessageCircle, ArrowUpRight } from "luc
 const NAP = {
   name: "شرکت معماری های آرشیتکت",
   address: {
-    street: "گیلان، لاهیجان، میدان بسیج، پلاک 0",
+    street: "میدان بسیج، پلاک 0",
     city: "لاهیجان",
     region: "گیلان",
     country: "ایران",
@@ -91,9 +91,9 @@ export default function Footer() {
               <span className="flex items-start gap-2 text-gray-400">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" aria-hidden="true" />
                 <span>
-                  {NAP.address.street}،{" "}
+                  {NAP.address.country}،{NAP.address.region}،
                   <strong className="text-gray-300">{NAP.address.city}</strong>،{" "}
-                  {NAP.address.region}، {NAP.address.country}
+                  {NAP.address.street}
                 </span>
               </span>
 
