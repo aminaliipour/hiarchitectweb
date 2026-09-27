@@ -109,12 +109,19 @@ export default function SimpleSliderManagePage() {
         resetUploadForm();
         fetchSliders();
       } else {
-        const data = await response.json();
-        setMessage(data.error || "خطا در آپلود اسلایدر");
+        const responseBody = await response.text();
+        let errorMessage = response.status === 413
+          ? "سرور درخواست را به دلیل حجم فایل رد کرد؛ محدودیت client_max_body_size در Nginx را افزایش دهید"
+          : `خطا در آپلود اسلایدر (کد ${response.status})`;
+        try {
+          const data = JSON.parse(responseBody);
+          errorMessage = data.details || data.error || errorMessage;
+        } catch {}
+        setMessage(errorMessage);
       }
     } catch (error) {
       console.error('خطا در آپلود:', error);
-      setMessage("خطا در آپلود اسلایدر");
+      setMessage(error instanceof Error ? error.message : "خطا در آپلود اسلایدر");
     } finally {
       setUploading(false);
     }

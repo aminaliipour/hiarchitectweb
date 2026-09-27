@@ -33,7 +33,7 @@ cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.backup
 nano /etc/nginx/nginx.conf
 
 # 3. این خط را به بخش http اضافه کنید (حدود سطر 30-40):
-# client_max_body_size 100M;
+# client_max_body_size 0;
 
 # 4. فایل را ذخیره کنید: Ctrl+X > Y > Enter
 
@@ -62,7 +62,7 @@ curl -I http://localhost:3000
 
 3. **این خط را اضافه کنید:**
    ```nginx
-   client_max_body_size 100M;
+   client_max_body_size 0;
    ```
 
 4. **ذخیره و خروج:** `Ctrl+X` → `Y` → `Enter`
@@ -93,7 +93,7 @@ npm run dev
 ```bash
 # اگر Nginx دارید
 sudo nano /etc/nginx/nginx.conf
-# client_max_body_size 100M; را اضافه کنید
+# client_max_body_size 0; را اضافه کنید
 sudo systemctl restart nginx
 ```
 
@@ -122,6 +122,10 @@ sudo systemctl restart nginx
 
 ## 🆘 اگر مشکلی باقی ماند
 
+### افزودن اسلاید در پنل مدیریت
+
+تصویر اسلاید بدون فشرده‌سازی در کد برنامه ارسال می‌شود. برای حذف سقف Nginx، مقدار `client_max_body_size 0;` را در بخش `http` یا `server` تنظیم کنید؛ سپس `sudo nginx -t` و `sudo systemctl reload nginx` را اجرا کنید. این فقط محدودیت Nginx را حذف می‌کند؛ آپلودهای بسیار بزرگ همچنان می‌توانند RAM یا دیسک سرور را پر کنند و محدودیت CDN یا پراکسی دیگری نیز جداگانه است. جزئیات در `NGINX_CONFIGURATION_GUIDE.md` آمده است. کاربر اجرای Next.js باید روی `public/images/slides` دسترسی نوشتن داشته باشد.
+
 ### بررسی‌های نوبتی:
 
 1. **آیا Nginx تغییر تنظیمات را پذیرفت؟**
@@ -148,7 +152,7 @@ sudo systemctl restart nginx
 
 ## 📞 نکات نهایی
 
-- **محدودیت 100MB:** برای بیشتر استفاده‌ها کافی است
+- **سقف حجم Nginx:** با `client_max_body_size 0;` غیرفعال می‌شود؛ منابع سرور همچنان محدود هستند
 - **Timeout 60s:** برای آپلود‌های بزرگ در اتصالات آهسته مناسب است
 - **After changes:** مرورگر خود را ببندید و دوباره باز کنید (یا Ctrl+Shift+R)
 

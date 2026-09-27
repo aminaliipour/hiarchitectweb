@@ -128,7 +128,10 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('خطا در آپلود اسلایدر:', error);
     return NextResponse.json(
-      { error: 'خطا در آپلود اسلایدر' },
+      {
+        error: 'خطا در آپلود اسلایدر',
+        details: error instanceof Error ? error.message : 'خطای نامشخص در ذخیره‌سازی فایل',
+      },
       { status: 500 }
     );
   }

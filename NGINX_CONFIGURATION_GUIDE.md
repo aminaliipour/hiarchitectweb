@@ -28,8 +28,8 @@ nano /etc/nginx/nginx.conf
 http {
     # ... سایر تنظیمات ...
     
-    # اندازهٔ حداکثر بدنهٔ درخواست کلاینت را به 100MB افزایش دهید
-    client_max_body_size 100M;
+    # غیرفعال کردن سقف حجم درخواست در Nginx
+    client_max_body_size 0;
     
     # سایر تنظیمات اصلی
     include /etc/nginx/mime.types;
@@ -57,7 +57,7 @@ server {
     # ... سایر تنظیمات ...
     
     # محدودیت اندازهٔ درخواست برای این سرور
-    client_max_body_size 100M;
+    client_max_body_size 0;
     
     # اگر از reverse proxy استفاده می‌کنید (مثلاً برای Node.js):
     location / {
@@ -168,7 +168,7 @@ server {
     server_name hiarchitect.ir www.hiarchitect.ir;
     
     # محدودیت اندازهٔ درخواست
-    client_max_body_size 100M;
+    client_max_body_size 0;
     
     # بفرهای پروکسی
     proxy_buffer_size 128k;
@@ -247,7 +247,7 @@ cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.backup  # نسخهٔ پشتیبا
 nano /etc/nginx/nginx.conf
 
 # 3. این خط را در بخش http اضافه کنید:
-# client_max_body_size 100M;
+# client_max_body_size 0;
 
 # 4. فایل را ذخیره و خارج شوید (Ctrl+X، سپس Y، سپس Enter)
 
