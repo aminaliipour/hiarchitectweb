@@ -21,7 +21,8 @@ import Link from 'next/link';
 import AdminLayout from '../components/admin-layout';
 
 interface RegistrationForm {
-  id: string;
+  id?: string;
+  _id?: string;
   full_name: string;
   email: string;
   mobile: string;
@@ -32,16 +33,12 @@ interface RegistrationForm {
   reviewed_at: string | null;
 }
 
-interface PaginationInfo {
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
-}
-
 export default function RegistrationsManagement() {
   const [registrations, setRegistrations] = useState<RegistrationForm[]>([]);
   const [loading, setLoading] = useState(true);
+  const [exportingId, setExportingId] = useState<string | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [pagination, setPagination] = useState({
@@ -60,6 +57,8 @@ export default function RegistrationsManagement() {
     { value: 'interview', label: 'مصاحبه', color: 'purple' }
   ];
 
+  const getItemId = (item: RegistrationForm): string => item.id || item._id || '';
+
   const fetchRegistrations = async () => {
     setLoading(true);
     try {
@@ -77,11 +76,11 @@ export default function RegistrationsManagement() {
         setRegistrations(data.data || data.registrations || []);
         setPagination(data.pagination || { page: 1, limit: 10, total: 0, pages: 0 });
       } else {
-        console.error('Error fetching registrations:', data.message || data.error || 'Unknown error');
         setRegistrations([]);
+        setFeedback({ type: 'error', text: data.message || data.error || 'خطا در دریافت لیست فرم‌ها' });
       }
-    } catch (error) {
-      console.error('Error fetching registrations:', error);
+    } catch {
+      setFeedback({ type: 'error', text: 'خطا در برقراری ارتباط با سرور' });
     } finally {
       setLoading(false);
     }
@@ -96,7 +95,7 @@ export default function RegistrationsManagement() {
       if (searchTerm !== '') {
         setPagination(prev => ({ ...prev, page: 1 }));
         fetchRegistrations();
-      } else if (searchTerm === '') {
+      } else {
         fetchRegistrations();
       }
     }, 500);
@@ -131,32 +130,37 @@ export default function RegistrationsManagement() {
     return option?.label || status;
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('آیا مطمئن هستید که می‌خواهید این فرم را حذف کنید؟')) {
-      return;
-    }
+  const confirmDelete = async () => {
+    if (!deleteTargetId) return;
+    const idToDelete = deleteTargetId;
+    setDeleteTargetId(null);
 
     try {
-      const response = await fetch(`/api/registration/${id}`, {
+      const response = await fetch(`/api/registration/${encodeURIComponent(idToDelete)}`, {
         method: 'DELETE'
       });
 
       if (response.ok) {
+        setFeedback({ type: 'success', text: 'فرم با موفقیت حذف شد' });
         fetchRegistrations();
-        alert('فرم با موفقیت حذف شد');
       } else {
-        alert('خطا در حذف فرم');
+        setFeedback({ type: 'error', text: 'خطا در حذف فرم' });
       }
-    } catch (error) {
-      console.error('خطا در حذف فرم:', error);
-      alert('خطا در حذف فرم');
+    } catch {
+      setFeedback({ type: 'error', text: 'خطا در حذف فرم' });
     }
   };
 
   const handleExportPDF = async (id: string) => {
+    if (!id) {
+      setFeedback({ type: 'error', text: 'شناسه فرم معتبر نیست' });
+      return;
+    }
+
     try {
-      setLoading(true);
-      const response = await fetch(`/api/registrations/export?id=${id}`);
+      setExportingId(id);
+      setFeedback(null);
+      const response = await fetch(`/api/registrations/export?id=${encodeURIComponent(id)}`);
       
       if (!response.ok) {
         throw new Error('خطا در دانلود PDF');
@@ -172,15 +176,15 @@ export default function RegistrationsManagement() {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-    } catch (error) {
-      console.error('خطا در دانلود PDF:', error);
-      alert('خطا در دانلود PDF');
+    } catch {
+      setFeedback({ type: 'error', text: 'خطا در دانلود فایل PDF' });
     } finally {
-      setLoading(false);
+      setExportingId(null);
     }
   };
 
   const formatDate = (dateString: string) => {
+    if (!dateString) return '-';
     return new Date(dateString).toLocaleDateString('fa-IR');
   };
 
@@ -188,9 +192,55 @@ export default function RegistrationsManagement() {
     setPagination(prev => ({ ...prev, page: newPage }));
   };
 
+  // TODO(security): Applicant email/mobile are displayed unmasked here intentionally for HR admin contact workflows.
   return (
     <AdminLayout title="مدیریت فرم‌های ثبت نام">
       <div className="space-y-6">
+        {/* Feedback Banner */}
+        {feedback && (
+          <div
+            className={`flex items-center justify-between px-4 py-3 rounded-lg border text-sm ${
+              feedback.type === 'success'
+                ? 'bg-green-50 border-green-200 text-green-800'
+                : 'bg-red-50 border-red-200 text-red-800'
+            }`}
+          >
+            <span>{feedback.text}</span>
+            <button
+              onClick={() => setFeedback(null)}
+              className="text-xs font-medium underline hover:opacity-80"
+            >
+              بستن
+            </button>
+          </div>
+        )}
+
+        {/* Delete Confirmation Modal */}
+        {deleteTargetId && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div className="bg-white rounded-xl shadow-xl border border-gray-200 max-w-md w-full p-6 space-y-4">
+              <h3 className="text-lg font-bold text-gray-900">حذف فرم همکاری</h3>
+              <p className="text-gray-600 text-sm">
+                آیا مطمئن هستید که می‌خواهید این فرم را حذف کنید؟ این عملیات قابل بازگشت نیست.
+              </p>
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  onClick={() => setDeleteTargetId(null)}
+                  className="px-4 py-2 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+                >
+                  انصراف
+                </button>
+                <button
+                  onClick={confirmDelete}
+                  className="px-4 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700"
+                >
+                  تأیید و حذف
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Stats Header */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <div className="flex items-center justify-between">
@@ -222,7 +272,7 @@ export default function RegistrationsManagement() {
                 <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                 <input
                   type="text"
-                  placeholder="جستجو در نام، ایمیل..."
+                  placeholder="جستجو در نام، ایمیل، موبایل..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full pr-10 pl-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
@@ -277,71 +327,75 @@ export default function RegistrationsManagement() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
-                    {registrations.map((registration, index) => (
-                      <motion.tr
-                        key={registration.id}
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.3, delay: index * 0.05 }}
-                        className="hover:bg-gray-50 transition-colors"
-                      >
-                        <td className="px-6 py-4">
-                          <div className="font-medium text-gray-900">
-                            {registration.full_name}
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 text-sm text-gray-600">
-                          {registration.email}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-gray-600">
-                          {registration.mobile}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-gray-600">
-                          {registration.preferred_position || 'مشخص نشده'}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full border ${getStatusColor(registration.status)}`}>
-                            {getStatusIcon(registration.status)}
-                            {getStatusLabel(registration.status)}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-sm text-gray-600">
-                          {formatDate(registration.created_at)}
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center justify-center gap-2">
-                            <Link
-                              href={`/admin/registrations/${registration.id}`}
-                              className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                              title="مشاهده جزئیات"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </Link>
-                            <button
-                              onClick={() => handleExportPDF(registration.id)}
-                              className="p-2 text-purple-600 hover:bg-purple-50 rounded-lg transition-colors"
-                              title="دانلود PDF"
-                            >
-                              <Download className="w-4 h-4" />
-                            </button>
-                            <Link
-                              href={`/admin/registrations/${registration.id}/edit`}
-                              className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-                              title="ویرایش وضعیت"
-                            >
-                              <Edit className="w-4 h-4" />
-                            </Link>
-                            <button
-                              onClick={() => handleDelete(registration.id)}
-                              className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                              title="حذف"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </motion.tr>
-                    ))}
+                    {registrations.map((registration, index) => {
+                      const regId = getItemId(registration);
+                      return (
+                        <motion.tr
+                          key={regId || index}
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.3, delay: index * 0.05 }}
+                          className="hover:bg-gray-50 transition-colors"
+                        >
+                          <td className="px-6 py-4">
+                            <div className="font-medium text-gray-900">
+                              {registration.full_name}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-sm text-gray-600">
+                            {registration.email}
+                          </td>
+                          <td className="px-6 py-4 text-sm text-gray-600">
+                            {registration.mobile}
+                          </td>
+                          <td className="px-6 py-4 text-sm text-gray-600">
+                            {registration.preferred_position || 'مشخص نشده'}
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full border ${getStatusColor(registration.status)}`}>
+                              {getStatusIcon(registration.status)}
+                              {getStatusLabel(registration.status)}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-sm text-gray-600">
+                            {formatDate(registration.created_at)}
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex items-center justify-center gap-2">
+                              <Link
+                                href={`/admin/registrations/${regId}`}
+                                className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                title="مشاهده جزئیات"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </Link>
+                              <button
+                                onClick={() => handleExportPDF(regId)}
+                                disabled={exportingId === regId}
+                                className="p-2 text-purple-600 hover:bg-purple-50 rounded-lg transition-colors disabled:opacity-50"
+                                title="دانلود PDF"
+                              >
+                                <Download className="w-4 h-4" />
+                              </button>
+                              <Link
+                                href={`/admin/registrations/${regId}/edit`}
+                                className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+                                title="ویرایش وضعیت"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Link>
+                              <button
+                                onClick={() => setDeleteTargetId(regId)}
+                                className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                title="حذف"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </motion.tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

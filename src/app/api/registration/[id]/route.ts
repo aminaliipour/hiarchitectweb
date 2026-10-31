@@ -1,47 +1,68 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Pool } from 'pg';
+import mongoose from 'mongoose';
+import path from 'path';
+import fs from 'fs/promises';
+import { connectDB, RegistrationForm } from '@/lib/database';
+import { checkAuth } from '@/lib/auth';
 
-const pool = new Pool({
-  user: process.env.DB_USER || 'postgres',
-  host: process.env.DB_HOST || 'localhost',
-  database: process.env.DB_NAME || 'hidb',
-  password: process.env.DB_PASSWORD || 'admin@123',
-  port: parseInt(process.env.DB_PORT || '5432'),
-});
+const VALID_STATUSES = new Set(['pending', 'reviewed', 'accepted', 'rejected', 'interview']);
+
+function isValidObjectId(id: string | undefined): id is string {
+  return Boolean(id && /^[0-9a-fA-F]{24}$/.test(id) && mongoose.Types.ObjectId.isValid(id));
+}
+
+function formatRegistrationDoc(doc: any) {
+  const id = doc._id.toString();
+  const certificates = Array.isArray(doc.certificates) ? doc.certificates : [];
+  return {
+    ...doc,
+    id,
+    _id: id,
+    certificates,
+    certificate_files: certificates,
+  };
+}
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await params;
-    
-    console.log('🔍 Fetching registration with ID:', id);
-    
-    const query = `
-      SELECT * FROM extended_registration_forms 
-      WHERE id = $1
-    `;
-    
-    const result = await pool.query(query, [id]);
-    
-    if (result.rows.length === 0) {
-      console.log('❌ Registration not found:', id);
+    try {
+      await checkAuth(request);
+    } catch {
+      return NextResponse.json(
+        { success: false, message: 'احراز هویت الزامی است' },
+        { status: 401 }
+      );
+    }
+
+    await connectDB();
+    const { id } = await context.params;
+
+    if (!isValidObjectId(id)) {
+      return NextResponse.json(
+        { success: false, message: 'شناسه فرم نامعتبر است' },
+        { status: 400 }
+      );
+    }
+
+    const registration = await RegistrationForm.findById(id).lean();
+
+    if (!registration || registration.status === 'deleted') {
       return NextResponse.json(
         { success: false, message: 'فرم یافت نشد' },
         { status: 404 }
       );
     }
-    
-    console.log('✅ Registration found:', result.rows[0].full_name);
-    
+
     return NextResponse.json({
       success: true,
-      data: result.rows[0]
+      data: formatRegistrationDoc(registration)
     });
 
   } catch (error) {
-    console.error('Error fetching registration:', error);
+    console.error('Error fetching registration detail');
     return NextResponse.json(
       { success: false, message: 'خطا در دریافت فرم' },
       { status: 500 }
@@ -51,42 +72,74 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await params;
+    let authUser;
+    try {
+      authUser = await checkAuth(request);
+    } catch {
+      return NextResponse.json(
+        { success: false, message: 'احراز هویت الزامی است' },
+        { status: 401 }
+      );
+    }
+
+    await connectDB();
+    const { id } = await context.params;
+
+    if (!isValidObjectId(id)) {
+      return NextResponse.json(
+        { success: false, message: 'شناسه فرم نامعتبر است' },
+        { status: 400 }
+      );
+    }
+
     const body = await request.json();
-    const { status, additional_notes } = body;
-    
-    console.log('📝 Updating registration:', { id, status, additional_notes: additional_notes?.length });
-    
-    const query = `
-      UPDATE extended_registration_forms 
-      SET 
-        status = $1,
-        additional_notes = $2,
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = $3
-      RETURNING id, status, additional_notes, updated_at
-    `;
-    
-    const result = await pool.query(query, [status, additional_notes, id]);
-    
-    if (result.rows.length === 0) {
+    const { status, admin_notes, additional_notes } = body;
+
+    if (!status || !VALID_STATUSES.has(status)) {
+      return NextResponse.json(
+        { success: false, message: 'وضعیت انتخاب‌شده نامعتبر است' },
+        { status: 400 }
+      );
+    }
+
+    const updateFields: Record<string, any> = {
+      status,
+      updated_at: new Date(),
+      reviewed_at: new Date(),
+      reviewed_by: authUser.email || authUser.userId,
+    };
+
+    if (typeof admin_notes === 'string') {
+      updateFields.admin_notes = admin_notes.trim();
+    }
+    if (typeof additional_notes === 'string') {
+      updateFields.additional_notes = additional_notes.trim();
+    }
+
+    const updated = await RegistrationForm.findByIdAndUpdate(
+      id,
+      { $set: updateFields },
+      { new: true }
+    ).lean();
+
+    if (!updated) {
       return NextResponse.json(
         { success: false, message: 'فرم یافت نشد' },
         { status: 404 }
       );
     }
-    
+
     return NextResponse.json({
       success: true,
       message: 'وضعیت فرم با موفقیت به‌روزرسانی شد',
-      data: result.rows[0]
+      data: formatRegistrationDoc(updated)
     });
 
   } catch (error) {
-    console.error('Error updating registration:', error);
+    console.error('Error updating registration');
     return NextResponse.json(
       { success: false, message: 'خطا در به‌روزرسانی فرم' },
       { status: 500 }
@@ -94,37 +147,69 @@ export async function PUT(
   }
 }
 
+export const PATCH = PUT;
+
+async function safeDeleteUploadedFile(publicRelativeUrl: string | undefined) {
+  if (!publicRelativeUrl || typeof publicRelativeUrl !== 'string') return;
+  const uploadDir = path.resolve(process.cwd(), 'public', 'uploads', 'registrations');
+  const fileName = path.basename(publicRelativeUrl);
+  const resolvedPath = path.resolve(uploadDir, fileName);
+  if (!resolvedPath.startsWith(uploadDir + path.sep)) return;
+  try {
+    await fs.unlink(resolvedPath);
+  } catch {
+    // Ignore if file already missing
+  }
+}
+
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await params;
-    
-    console.log('🗑️ Deleting registration:', id);
-    
-    const query = `
-      DELETE FROM extended_registration_forms 
-      WHERE id = $1
-      RETURNING id
-    `;
-    
-    const result = await pool.query(query, [id]);
-    
-    if (result.rows.length === 0) {
+    try {
+      await checkAuth(request);
+    } catch {
+      return NextResponse.json(
+        { success: false, message: 'احراز هویت الزامی است' },
+        { status: 401 }
+      );
+    }
+
+    await connectDB();
+    const { id } = await context.params;
+
+    if (!isValidObjectId(id)) {
+      return NextResponse.json(
+        { success: false, message: 'شناسه فرم نامعتبر است' },
+        { status: 400 }
+      );
+    }
+
+    const deleted = await RegistrationForm.findByIdAndDelete(id).lean();
+
+    if (!deleted) {
       return NextResponse.json(
         { success: false, message: 'فرم یافت نشد' },
         { status: 404 }
       );
     }
-    
+
+    await safeDeleteUploadedFile(deleted.resume_file);
+    await safeDeleteUploadedFile(deleted.portfolio_file);
+    if (Array.isArray(deleted.certificates)) {
+      for (const certUrl of deleted.certificates) {
+        await safeDeleteUploadedFile(certUrl);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       message: 'فرم با موفقیت حذف شد'
     });
 
   } catch (error) {
-    console.error('Error deleting registration:', error);
+    console.error('Error deleting registration');
     return NextResponse.json(
       { success: false, message: 'خطا در حذف فرم' },
       { status: 500 }

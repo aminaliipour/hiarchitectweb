@@ -14,7 +14,6 @@ import {
   Save,
   CheckCircle,
   MessageCircle,
-  Plus,
   X,
   File
 } from 'lucide-react';
@@ -172,6 +171,7 @@ export default function ExtendedRegistrationPage() {
   const [formData, setFormData] = useState<FormData>(initialFormData);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [files, setFiles] = useState<{
     resume?: File;
     portfolio?: File;
@@ -255,6 +255,7 @@ export default function ExtendedRegistrationPage() {
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
+    setSubmitError(null);
     try {
       const formDataToSubmit = new FormData();
       
@@ -290,12 +291,11 @@ export default function ExtendedRegistrationPage() {
       if (response.ok) {
         setIsSubmitted(true);
       } else {
-        const errorData = await response.json().catch(() => ({ message: 'خطای نامشخص' }));
-        throw new Error(errorData.message || 'خطا در ارسال فرم');
+        const errorData = await response.json().catch(() => ({ error: 'خطای نامشخص' }));
+        throw new Error(errorData.error || errorData.message || 'خطا در ارسال فرم');
       }
     } catch (error) {
-      console.error('Error submitting form:', error);
-      alert(`خطا در ارسال فرم: ${error instanceof Error ? error.message : 'خطای نامشخص'}`);
+      setSubmitError(error instanceof Error ? error.message : 'خطای نامشخص در ارسال فرم');
     } finally {
       setIsSubmitting(false);
     }
@@ -386,6 +386,15 @@ export default function ExtendedRegistrationPage() {
 
         {/* Form Content */}
         <div className="bg-white/10 backdrop-blur-md rounded-2xl p-8 border border-white/20">
+          {submitError && (
+            <div className="mb-6 p-4 bg-red-500/20 border border-red-500/40 rounded-lg text-red-200 text-sm flex items-center justify-between">
+              <span>خطا در ارسال فرم: {submitError}</span>
+              <button onClick={() => setSubmitError(null)} className="text-red-300 hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           <AnimatePresence mode="wait">
             <motion.div
               key={currentStep}
@@ -630,15 +639,15 @@ export default function ExtendedRegistrationPage() {
                         <select
                           value={formData.education_level}
                           onChange={(e) => handleInputChange('education_level', e.target.value)}
-                          className="w-full px-4 py-3 /10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
+                          className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
                           required
                         >
-                          <option value="">انتخاب کنید</option>
-                          <option value="diploma">دیپلم</option>
-                          <option value="associate">فوق دیپلم</option>
-                          <option value="bachelor">کارشناسی</option>
-                          <option value="master">کارشناسی ارشد</option>
-                          <option value="doctorate">دکتری</option>
+                          <option value="" className="bg-gray-900 text-white">انتخاب کنید</option>
+                          <option value="diploma" className="bg-gray-900 text-white">دیپلم</option>
+                          <option value="associate" className="bg-gray-900 text-white">فوق دیپلم</option>
+                          <option value="bachelor" className="bg-gray-900 text-white">کارشناسی</option>
+                          <option value="master" className="bg-gray-900 text-white">کارشناسی ارشد</option>
+                          <option value="doctorate" className="bg-gray-900 text-white">دکتری</option>
                         </select>
                       </div>
                       <div>
@@ -696,15 +705,15 @@ export default function ExtendedRegistrationPage() {
                         <select
                           value={formData.work_experience_years}
                           onChange={(e) => handleInputChange('work_experience_years', e.target.value)}
-                          className="w-full px-4 py-3                           pm2 restart hiarchitectweb/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
+                          className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
                         >
-                          <option value="">انتخاب کنید</option>
-                          <option value="0">بدون تجربه</option>
-                          <option value="1">کمتر از ۱ سال</option>
-                          <option value="2">۱-۲ سال</option>
-                          <option value="3">۲-۵ سال</option>
-                          <option value="5">۵-۱۰ سال</option>
-                          <option value="10">بیش از ۱۰ سال</option>
+                          <option value="" className="bg-gray-900 text-white">انتخاب کنید</option>
+                          <option value="0" className="bg-gray-900 text-white">بدون تجربه</option>
+                          <option value="1" className="bg-gray-900 text-white">کمتر از ۱ سال</option>
+                          <option value="2" className="bg-gray-900 text-white">۱-۲ سال</option>
+                          <option value="3" className="bg-gray-900 text-white">۲-۵ سال</option>
+                          <option value="5" className="bg-gray-900 text-white">۵-۱۰ سال</option>
+                          <option value="10" className="bg-gray-900 text-white">بیش از ۱۰ سال</option>
                         </select>
                       </div>
                       <div>
@@ -766,7 +775,7 @@ export default function ExtendedRegistrationPage() {
                     <div className="mb-4">
                       <input
                         type="text"
-                        onKeyPress={(e) => {
+                        onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
                             const value = e.currentTarget.value;
@@ -789,6 +798,7 @@ export default function ExtendedRegistrationPage() {
                           >
                             {skill}
                             <button
+                              type="button"
                               onClick={() => removeFromArray('skills', index)}
                               className="w-4 h-4 flex items-center justify-center hover:bg-black/20 rounded-full"
                             >
@@ -806,7 +816,7 @@ export default function ExtendedRegistrationPage() {
                     <div className="mb-4">
                       <input
                         type="text"
-                        onKeyPress={(e) => {
+                        onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
                             const value = e.currentTarget.value;
@@ -829,6 +839,7 @@ export default function ExtendedRegistrationPage() {
                           >
                             {language}
                             <button
+                              type="button"
                               onClick={() => removeFromArray('languages', index)}
                               className="w-4 h-4 flex items-center justify-center hover:bg-black/20 rounded-full"
                             >
@@ -945,6 +956,7 @@ export default function ExtendedRegistrationPage() {
                               <span className="text-sm text-white">{files.resume.name}</span>
                             </div>
                             <button
+                              type="button"
                               onClick={() => setFiles(prev => ({ ...prev, resume: undefined }))}
                               className="text-red-400 hover:text-red-300"
                             >
@@ -980,6 +992,7 @@ export default function ExtendedRegistrationPage() {
                               <span className="text-sm text-white">{files.portfolio.name}</span>
                             </div>
                             <button
+                              type="button"
                               onClick={() => setFiles(prev => ({ ...prev, portfolio: undefined }))}
                               className="text-red-400 hover:text-red-300"
                             >
@@ -1015,6 +1028,7 @@ export default function ExtendedRegistrationPage() {
           {/* Navigation Buttons */}
           <div className="flex justify-between mt-8 pt-6 border-t border-white/20">
             <button
+              type="button"
               onClick={prevStep}
               disabled={currentStep === 0}
               className="inline-flex items-center gap-2 px-6 py-3 bg-gray-600 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-500 transition-colors"
@@ -1025,6 +1039,7 @@ export default function ExtendedRegistrationPage() {
 
             {currentStep === steps.length - 1 ? (
               <button
+                type="button"
                 onClick={handleSubmit}
                 disabled={isSubmitting}
                 className="inline-flex items-center gap-2 px-8 py-3 bg-yellow-500 text-black rounded-lg hover:bg-yellow-400 transition-colors disabled:opacity-50"
@@ -1043,6 +1058,7 @@ export default function ExtendedRegistrationPage() {
               </button>
             ) : (
               <button
+                type="button"
                 onClick={nextStep}
                 className="inline-flex items-center gap-2 px-6 py-3 bg-yellow-500 text-black rounded-lg hover:bg-yellow-400 transition-colors"
               >

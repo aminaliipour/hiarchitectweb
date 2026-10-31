@@ -16,7 +16,8 @@ import { useParams, useRouter } from 'next/navigation';
 import AdminLayout from '../../../components/admin-layout';
 
 interface RegistrationBasic {
-  id: string;
+  id?: string;
+  _id?: string;
   full_name: string;
   email: string;
   status: string;
@@ -25,12 +26,14 @@ interface RegistrationBasic {
 
 export default function EditRegistration() {
   const params = useParams();
+  const paramId = typeof params.id === 'string' ? params.id : '';
   const router = useRouter();
   const [registration, setRegistration] = useState<RegistrationBasic | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
   const [adminNotes, setAdminNotes] = useState('');
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const statusOptions = [
     { 
@@ -68,32 +71,35 @@ export default function EditRegistration() {
   useEffect(() => {
     const fetchRegistration = async () => {
       try {
-        const response = await fetch(`/api/registration/${params.id}`);
+        const response = await fetch(`/api/registration/${encodeURIComponent(paramId)}`);
         const data = await response.json();
 
-        if (data.success) {
+        if (response.ok && data.success) {
           setRegistration(data.data);
           setStatus(data.data.status);
           setAdminNotes(data.data.admin_notes || '');
         } else {
-          console.error('Error fetching registration:', data.message);
+          setRegistration(null);
         }
-      } catch (error) {
-        console.error('Error fetching registration:', error);
+      } catch {
+        setRegistration(null);
       } finally {
         setLoading(false);
       }
     };
 
-    if (params.id) {
+    if (paramId && paramId !== 'undefined') {
       fetchRegistration();
+    } else {
+      setLoading(false);
     }
-  }, [params.id]);
+  }, [paramId]);
 
   const handleSave = async () => {
     setSaving(true);
+    setFeedback(null);
     try {
-      const response = await fetch(`/api/registration/${params.id}`, {
+      const response = await fetch(`/api/registration/${encodeURIComponent(paramId)}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -101,21 +107,19 @@ export default function EditRegistration() {
         body: JSON.stringify({
           status,
           admin_notes: adminNotes,
-          reviewed_by: 'current_admin_id' // You should get this from auth context
         }),
       });
 
       const data = await response.json();
 
-      if (data.success) {
-        alert('وضعیت با موفقیت به‌روزرسانی شد');
-        router.push(`/admin/registrations/${params.id}`);
+      if (response.ok && data.success) {
+        setFeedback({ type: 'success', text: 'وضعیت با موفقیت به‌روزرسانی شد' });
+        router.push(`/admin/registrations/${paramId}`);
       } else {
-        alert('خطا در به‌روزرسانی: ' + data.message);
+        setFeedback({ type: 'error', text: 'خطا در به‌روزرسانی: ' + (data.message || 'خطای نامشخص') });
       }
-    } catch (error) {
-      console.error('Error updating registration:', error);
-      alert('خطا در به‌روزرسانی وضعیت');
+    } catch {
+      setFeedback({ type: 'error', text: 'خطا در به‌روزرسانی وضعیت' });
     } finally {
       setSaving(false);
     }
@@ -123,27 +127,31 @@ export default function EditRegistration() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-yellow-500"></div>
-      </div>
+      <AdminLayout title="ویرایش وضعیت فرم">
+        <div className="flex items-center justify-center min-h-[50vh]">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-yellow-500"></div>
+        </div>
+      </AdminLayout>
     );
   }
 
   if (!registration) {
     return (
-      <div className="p-6">
-        <div className="text-center py-12">
-          <FileText className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-          <p className="text-gray-500">فرم یافت نشد</p>
-          <Link 
-            href="/admin/registrations"
-            className="mt-4 inline-flex items-center gap-2 text-yellow-600 hover:text-yellow-700"
-          >
-            <ArrowRight className="w-4 h-4" />
-            بازگشت به لیست
-          </Link>
+      <AdminLayout title="ویرایش وضعیت فرم">
+        <div className="p-6">
+          <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
+            <FileText className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+            <p className="text-gray-500">فرم یافت نشد</p>
+            <Link 
+              href="/admin/registrations"
+              className="mt-4 inline-flex items-center gap-2 text-yellow-600 hover:text-yellow-700"
+            >
+              <ArrowRight className="w-4 h-4" />
+              بازگشت به لیست
+            </Link>
+          </div>
         </div>
-      </div>
+      </AdminLayout>
     );
   }
 
@@ -152,12 +160,24 @@ export default function EditRegistration() {
       <div className="space-y-6">
         {/* Back Button */}
         <Link 
-          href={`/admin/registrations/${params.id}`}
+          href={`/admin/registrations/${paramId}`}
           className="inline-flex items-center gap-2 text-yellow-600 hover:text-yellow-700"
         >
           <ArrowRight className="w-4 h-4" />
           بازگشت به جزئیات
         </Link>
+
+        {feedback && (
+          <div
+            className={`px-4 py-3 rounded-lg border text-sm ${
+              feedback.type === 'success'
+                ? 'bg-green-50 border-green-200 text-green-800'
+                : 'bg-red-50 border-red-200 text-red-800'
+            }`}
+          >
+            {feedback.text}
+          </div>
+        )}
         
         {/* Header */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
@@ -263,7 +283,7 @@ export default function EditRegistration() {
             {/* Action Buttons */}
             <div className="flex items-center justify-between pt-6 border-t border-gray-200">
               <Link
-                href={`/admin/registrations/${params.id}`}
+                href={`/admin/registrations/${paramId}`}
                 className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
               >
                 انصراف

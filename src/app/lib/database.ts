@@ -6,7 +6,7 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/gooz';
 let isConnected = false;
 
 export const connectDB = async () => {
-  if (isConnected) {
+  if (isConnected && mongoose.connection.readyState === 1) {
     console.log('Using existing MongoDB connection');
     return;
   }
@@ -116,6 +116,22 @@ export interface IRegistrationForm extends Document {
   mobile: string;
   email: string;
   address?: string;
+  // Behavioral Questions
+  digital_interests?: string[];
+  first_salary_plan?: string;
+  shopping_preference?: string;
+  attractive_traits?: string[];
+  mountain_path_choice?: string;
+  free_time_activity?: string;
+  work_mistake_reaction?: string;
+  soup_preference?: string;
+  workspace_cleanliness?: string;
+  previous_work_environment?: string;
+  colleague_problem_help?: string;
+  colleague_oversight?: string;
+  overtime_request_reaction?: string;
+  rejection_reaction?: string;
+  // Education & Work Experience
   education_level?: string;
   field_of_study?: string;
   university?: string;
@@ -123,16 +139,46 @@ export interface IRegistrationForm extends Document {
   gpa?: number;
   current_position?: string;
   work_experience_years?: number;
+  work_history?: Array<{
+    job_title?: string;
+    company?: string;
+    start_date?: string;
+    end_date?: string;
+    reason_for_leaving?: string;
+  }>;
+  // Extended & Open-Ended Questions
+  why_join_company?: string;
+  criticism_opinion?: string;
+  teamwork_budget?: string;
+  improvement_suggestion?: string;
+  group_criticism?: string;
+  group_management?: string;
+  employment_reason?: string;
+  goals_and_plans?: string;
+  customer_service?: string;
+  salary_choice?: string;
+  company_research?: string;
+  skill_opinion?: string;
+  career_goal?: string;
+  // Personal Reflection
+  worst_work_day?: string;
+  best_work_day?: string;
+  biggest_work_challenge?: string;
+  what_motivates?: string;
+  personal_strengths?: string;
+  // Skills & Portfolio
   skills?: string[];
   software_proficiency?: string[];
   languages?: string[];
   has_portfolio?: boolean;
   portfolio_url?: string;
   project_types?: string[];
+  // Career Preferences
   preferred_position?: string;
   salary_expectation?: string;
   availability_date?: Date;
   work_schedule_preference?: string;
+  // Additional Info & Files
   cover_letter?: string;
   additional_notes?: string;
   resume_file?: string;
@@ -143,7 +189,7 @@ export interface IRegistrationForm extends Document {
   created_at: Date;
   updated_at: Date;
   reviewed_at?: Date;
-  reviewed_by?: mongoose.Types.ObjectId;
+  reviewed_by?: string;
 }
 
 export interface IJourneyMilestone extends Document {
@@ -253,6 +299,22 @@ const RegistrationFormSchema = new Schema<IRegistrationForm>({
   mobile: { type: String, required: true },
   email: { type: String, required: true },
   address: String,
+  // Behavioral Questions
+  digital_interests: [String],
+  first_salary_plan: String,
+  shopping_preference: String,
+  attractive_traits: [String],
+  mountain_path_choice: String,
+  free_time_activity: String,
+  work_mistake_reaction: String,
+  soup_preference: String,
+  workspace_cleanliness: String,
+  previous_work_environment: String,
+  colleague_problem_help: String,
+  colleague_oversight: String,
+  overtime_request_reaction: String,
+  rejection_reaction: String,
+  // Education & Work Experience
   education_level: String,
   field_of_study: String,
   university: String,
@@ -260,16 +322,48 @@ const RegistrationFormSchema = new Schema<IRegistrationForm>({
   gpa: Number,
   current_position: String,
   work_experience_years: Number,
+  work_history: [
+    {
+      job_title: String,
+      company: String,
+      start_date: String,
+      end_date: String,
+      reason_for_leaving: String,
+    }
+  ],
+  // Extended & Open-Ended Questions
+  why_join_company: String,
+  criticism_opinion: String,
+  teamwork_budget: String,
+  improvement_suggestion: String,
+  group_criticism: String,
+  group_management: String,
+  employment_reason: String,
+  goals_and_plans: String,
+  customer_service: String,
+  salary_choice: String,
+  company_research: String,
+  skill_opinion: String,
+  career_goal: String,
+  // Personal Reflection
+  worst_work_day: String,
+  best_work_day: String,
+  biggest_work_challenge: String,
+  what_motivates: String,
+  personal_strengths: String,
+  // Skills & Portfolio
   skills: [String],
   software_proficiency: [String],
   languages: [String],
   has_portfolio: { type: Boolean, default: false },
   portfolio_url: String,
   project_types: [String],
+  // Career Preferences
   preferred_position: String,
   salary_expectation: String,
   availability_date: Date,
   work_schedule_preference: String,
+  // Additional Info & Files
   cover_letter: String,
   additional_notes: String,
   resume_file: String,
@@ -280,7 +374,7 @@ const RegistrationFormSchema = new Schema<IRegistrationForm>({
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
   reviewed_at: Date,
-  reviewed_by: { type: Schema.Types.ObjectId, ref: 'User' }
+  reviewed_by: String
 });
 
 const JourneyMilestoneSchema = new Schema<IJourneyMilestone>({
@@ -316,6 +410,14 @@ RegistrationFormSchema.index({ created_at: -1 });
 RegistrationFormSchema.index({ email: 1 });
 JourneyMilestoneSchema.index({ sort_order: 1 });
 JourneyMilestoneSchema.index({ is_active: 1 });
+
+// Refresh RegistrationForm model in dev hot-reload if schema was updated
+if (
+  mongoose.models.RegistrationForm &&
+  !mongoose.models.RegistrationForm.schema.path('digital_interests')
+) {
+  delete mongoose.models.RegistrationForm;
+}
 
 // Models
 export const User: Model<IUser> = mongoose.models.User || mongoose.model<IUser>('User', UserSchema);

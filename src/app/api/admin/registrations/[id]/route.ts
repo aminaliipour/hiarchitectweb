@@ -1,50 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Pool } from 'pg';
-
-// Database connection
-const pool = new Pool({
-  user: process.env.DB_USER || 'postgres',
-  host: process.env.DB_HOST || 'localhost',
-  database: process.env.DB_NAME || 'hidb',
-  password: process.env.DB_PASSWORD || 'admin@123',
-  port: parseInt(process.env.DB_PORT || '5432'),
-});
+import mongoose from 'mongoose';
+import { connectDB, RegistrationForm } from '@/lib/database';
+import { checkAuth } from '@/lib/auth';
 
 // GET - Get detailed registration information
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params;
+    try {
+      await checkAuth(request);
+    } catch {
+      return NextResponse.json({ error: 'احراز هویت الزامی است' }, { status: 401 });
+    }
 
-    if (!id) {
+    await connectDB();
+    const { id } = await context.params;
+
+    if (!id || !/^[0-9a-fA-F]{24}$/.test(id) || !mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
         { error: 'شناسه فرم الزامی است' },
         { status: 400 }
       );
     }
 
-    const query = `
-      SELECT * FROM extended_registration_forms 
-      WHERE id = $1 AND status != 'deleted'
-    `;
+    const registration = await RegistrationForm.findById(id).lean();
 
-    const result = await pool.query(query, [id]);
-    
-    if (result.rows.length === 0) {
+    if (!registration || registration.status === 'deleted') {
       return NextResponse.json(
         { error: 'فرم مورد نظر یافت نشد' },
         { status: 404 }
       );
     }
 
-    const registration = result.rows[0];
-
-    // Format the response for better frontend consumption
     const formattedRegistration = {
       ...registration,
-      // Parse JSON fields safely
+      id: registration._id.toString(),
+      _id: registration._id.toString(),
       digital_interests: registration.digital_interests || [],
       attractive_traits: registration.attractive_traits || [],
       skills: registration.skills || [],
@@ -52,22 +45,18 @@ export async function GET(
       languages: registration.languages || [],
       project_types: registration.project_types || [],
       work_history: registration.work_history || [],
-      certificate_files: registration.certificate_files || [],
-      
-      // Format dates
-      created_at: new Date(registration.created_at).toLocaleString('fa-IR'),
-      updated_at: registration.updated_at ? new Date(registration.updated_at).toLocaleString('fa-IR') : null,
-      birth_date: registration.birth_date ? new Date(registration.birth_date).toLocaleDateString('fa-IR') : null,
-      availability_date: registration.availability_date ? new Date(registration.availability_date).toLocaleDateString('fa-IR') : null,
+      certificates: registration.certificates || [],
+      certificate_files: registration.certificates || [],
     };
 
     return NextResponse.json({
       success: true,
-      registration: formattedRegistration
+      registration: formattedRegistration,
+      data: formattedRegistration
     });
 
   } catch (error) {
-    console.error('❌ Error fetching registration details:', error);
+    console.error('Error fetching registration details');
     return NextResponse.json(
       { error: 'خطا در دریافت جزئیات فرم' },
       { status: 500 }

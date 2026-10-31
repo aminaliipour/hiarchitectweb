@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   
   // External packages that should not be bundled in server components
-  serverExternalPackages: [],
+  serverExternalPackages: ['@react-pdf/renderer'],
   
   // Headers for security and cache control
   async headers() {

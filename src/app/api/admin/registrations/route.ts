@@ -1,90 +1,79 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Pool } from 'pg';
+import mongoose from 'mongoose';
+import { connectDB, RegistrationForm } from '@/lib/database';
+import { checkAuth } from '@/lib/auth';
 
-// Database connection
-const pool = new Pool({
-  user: process.env.DB_USER || 'postgres',
-  host: process.env.DB_HOST || 'localhost',
-  database: process.env.DB_NAME || 'hidb',
-  password: process.env.DB_PASSWORD || 'admin@123',
-  port: parseInt(process.env.DB_PORT || '5432'),
-});
+function escapeRegex(input: string): string {
+  return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 // GET - List all registrations with pagination and filters
 export async function GET(request: NextRequest) {
   try {
+    try {
+      await checkAuth(request);
+    } catch {
+      return NextResponse.json({ error: 'احراز هویت الزامی است' }, { status: 401 });
+    }
+
+    await connectDB();
+
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '10', 10) || 10));
     const status = searchParams.get('status');
-    const search = searchParams.get('search');
-    
-    const offset = (page - 1) * limit;
-    
-    let whereClause = '';
-    const queryParams: any[] = [];
-    let paramCount = 0;
-    
+    const search = searchParams.get('search')?.trim();
+
+    const skip = (page - 1) * limit;
+    const filter: Record<string, any> = { status: { $ne: 'deleted' } };
+
     if (status && status !== 'all') {
-      paramCount++;
-      whereClause += `WHERE status = $${paramCount}`;
-      queryParams.push(status);
+      filter.status = status;
     }
-    
+
     if (search) {
-      paramCount++;
-      const searchClause = paramCount === 1 ? 'WHERE' : 'AND';
-      whereClause += ` ${searchClause} (full_name ILIKE $${paramCount} OR email ILIKE $${paramCount})`;
-      queryParams.push(`%${search}%`);
+      const escapedSearch = escapeRegex(search);
+      filter.$or = [
+        { full_name: { $regex: escapedSearch, $options: 'i' } },
+        { email: { $regex: escapedSearch, $options: 'i' } },
+        { mobile: { $regex: escapedSearch, $options: 'i' } }
+      ];
     }
-    
-    // Count query
-    const countQuery = `SELECT COUNT(*) FROM extended_registration_forms ${whereClause}`;
-    const countResult = await pool.query(countQuery, queryParams);
-    const total = parseInt(countResult.rows[0].count);
-    
-    // Data query - Get extended fields for admin
-    paramCount++;
-    const dataQuery = `
-      SELECT 
-        id, full_name, email, mobile, birth_date, address,
-        education_level, field_of_study, university, work_experience_years,
-        preferred_position, salary_expectation, has_portfolio, portfolio_url,
-        status, created_at, updated_at,
-        -- Count of answered behavioral questions
-        CASE 
-          WHEN digital_interests IS NOT NULL OR first_salary_plan IS NOT NULL 
-          THEN true ELSE false 
-        END as has_behavioral_answers,
-        -- Count of answered open-ended questions  
-        CASE 
-          WHEN why_join_company IS NOT NULL OR employment_reason IS NOT NULL
-          THEN true ELSE false
-        END as has_detailed_answers,
-        -- Skills and languages count
-        COALESCE(array_length(skills, 1), 0) as skills_count,
-        COALESCE(array_length(languages, 1), 0) as languages_count
-      FROM extended_registration_forms 
-      ${whereClause}
-      ORDER BY created_at DESC 
-      LIMIT $${paramCount} OFFSET $${paramCount + 1}
-    `;
-    
-    queryParams.push(limit, offset);
-    const dataResult = await pool.query(dataQuery, queryParams);
-    
+
+    const total = await RegistrationForm.countDocuments(filter);
+    const docs = await RegistrationForm.find(filter)
+      .sort({ created_at: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+
+    const registrations = docs.map((doc: any) => ({
+      ...doc,
+      id: doc._id.toString(),
+      _id: doc._id.toString(),
+      has_behavioral_answers: Boolean(
+        (doc.digital_interests && doc.digital_interests.length > 0) || doc.first_salary_plan
+      ),
+      has_detailed_answers: Boolean(doc.why_join_company || doc.employment_reason),
+      skills_count: Array.isArray(doc.skills) ? doc.skills.length : 0,
+      languages_count: Array.isArray(doc.languages) ? doc.languages.length : 0,
+    }));
+
     return NextResponse.json({
-      registrations: dataResult.rows,
+      success: true,
+      registrations,
+      data: registrations,
       pagination: {
         page,
         limit,
         total,
+        pages: Math.ceil(total / limit),
         totalPages: Math.ceil(total / limit)
       }
     });
-    
+
   } catch (error) {
-    console.error('❌ Error fetching admin registrations:', error);
+    console.error('Error fetching admin registrations');
     return NextResponse.json(
       { error: 'خطا در دریافت لیست فرم‌ها' },
       { status: 500 }
@@ -95,9 +84,17 @@ export async function GET(request: NextRequest) {
 // PATCH - Update registration status and add notes
 export async function PATCH(request: NextRequest) {
   try {
-    const { id, status, notes } = await request.json();
-    
-    if (!id || !status) {
+    let authUser;
+    try {
+      authUser = await checkAuth(request);
+    } catch {
+      return NextResponse.json({ error: 'احراز هویت الزامی است' }, { status: 401 });
+    }
+
+    await connectDB();
+    const { id, status, notes, admin_notes } = await request.json();
+
+    if (!id || !/^[0-9a-fA-F]{24}$/.test(id) || !mongoose.Types.ObjectId.isValid(id) || !status) {
       return NextResponse.json(
         { error: 'شناسه فرم و وضعیت الزامی است' },
         { status: 400 }
@@ -112,16 +109,21 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const query = `
-      UPDATE extended_registration_forms 
-      SET status = $1, additional_notes = $2, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $3 
-      RETURNING id, status, updated_at
-    `;
+    const updated = await RegistrationForm.findByIdAndUpdate(
+      id,
+      {
+        $set: {
+          status,
+          admin_notes: typeof admin_notes === 'string' ? admin_notes : (typeof notes === 'string' ? notes : undefined),
+          updated_at: new Date(),
+          reviewed_at: new Date(),
+          reviewed_by: authUser.email || authUser.userId,
+        }
+      },
+      { new: true }
+    ).lean();
 
-    const result = await pool.query(query, [status, notes || null, id]);
-    
-    if (result.rows.length === 0) {
+    if (!updated) {
       return NextResponse.json(
         { error: 'فرم مورد نظر یافت نشد' },
         { status: 404 }
@@ -131,11 +133,14 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: 'وضعیت فرم به‌روزرسانی شد',
-      data: result.rows[0]
+      data: {
+        ...updated,
+        id: updated._id.toString()
+      }
     });
 
   } catch (error) {
-    console.error('❌ Error updating registration status:', error);
+    console.error('Error updating registration status');
     return NextResponse.json(
       { error: 'خطا در به‌روزرسانی وضعیت' },
       { status: 500 }
@@ -146,27 +151,30 @@ export async function PATCH(request: NextRequest) {
 // DELETE - Delete a registration (soft delete by changing status)
 export async function DELETE(request: NextRequest) {
   try {
+    try {
+      await checkAuth(request);
+    } catch {
+      return NextResponse.json({ error: 'احراز هویت الزامی است' }, { status: 401 });
+    }
+
+    await connectDB();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
-    if (!id) {
+    if (!id || !/^[0-9a-fA-F]{24}$/.test(id) || !mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
         { error: 'شناسه فرم الزامی است' },
         { status: 400 }
       );
     }
 
-    // Soft delete by updating status
-    const query = `
-      UPDATE extended_registration_forms 
-      SET status = 'deleted', updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND status != 'deleted'
-      RETURNING id
-    `;
+    const result = await RegistrationForm.findOneAndUpdate(
+      { _id: id, status: { $ne: 'deleted' } },
+      { $set: { status: 'deleted', updated_at: new Date() } },
+      { new: true }
+    ).lean();
 
-    const result = await pool.query(query, [id]);
-    
-    if (result.rows.length === 0) {
+    if (!result) {
       return NextResponse.json(
         { error: 'فرم مورد نظر یافت نشد یا قبلاً حذف شده' },
         { status: 404 }
@@ -179,7 +187,7 @@ export async function DELETE(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error('❌ Error deleting registration:', error);
+    console.error('Error deleting registration');
     return NextResponse.json(
       { error: 'خطا در حذف فرم' },
       { status: 500 }
