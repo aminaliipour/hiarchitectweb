@@ -4,6 +4,15 @@ import { connectDB, RegistrationForm } from '@/lib/database';
 import { checkAuth } from '@/lib/auth';
 import { generatePersianPDF, type RegistrationData } from '../../../../lib/persianPdfGenerator';
 
+function toSafeDateString(val: unknown): string | undefined {
+  if (val === undefined || val === null || val === '') return undefined;
+  const d = new Date(val as string | number | Date);
+  if (!isNaN(d.getTime())) {
+    return d.toISOString();
+  }
+  return String(val);
+}
+
 export async function GET(request: NextRequest) {
   try {
     try {
@@ -29,14 +38,14 @@ export async function GET(request: NextRequest) {
     }
 
     const registration: RegistrationData = {
-      ...(doc as any),
+      ...(doc as unknown as RegistrationData),
       id: doc._id.toString(),
-      birth_date: doc.birth_date ? new Date(doc.birth_date).toISOString() : undefined,
-      availability_date: doc.availability_date ? new Date(doc.availability_date).toISOString() : undefined,
-      created_at: doc.created_at ? new Date(doc.created_at).toISOString() : undefined,
-      graduation_year: doc.graduation_year !== undefined ? String(doc.graduation_year) : undefined,
-      gpa: doc.gpa !== undefined ? String(doc.gpa) : undefined,
-      work_experience_years: doc.work_experience_years !== undefined ? String(doc.work_experience_years) : undefined,
+      birth_date: toSafeDateString(doc.birth_date),
+      availability_date: toSafeDateString(doc.availability_date),
+      created_at: toSafeDateString(doc.created_at),
+      graduation_year: doc.graduation_year != null ? String(doc.graduation_year) : undefined,
+      gpa: doc.gpa != null ? String(doc.gpa) : undefined,
+      work_experience_years: doc.work_experience_years != null ? String(doc.work_experience_years) : undefined,
     };
 
     // تولید PDF با استفاده از Persian PDF Generator
@@ -48,7 +57,7 @@ export async function GET(request: NextRequest) {
       'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'z', 'ر': 'r', 'ز': 'z', 'ژ': 'zh', 'س': 's',
       'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': 'a', 'غ': 'gh', 'ف': 'f',
       'ق': 'gh', 'ک': 'k', 'گ': 'g', 'ل': 'l', 'م': 'm', 'ن': 'n', 'و': 'v', 'ه': 'h',
-      'ی': 'y', 'ء': '', 'ئ': 'y', 'ؤ': 'v', 'إ': 'a', 'أ': 'a', 'ة': 'h'
+      'ی': 'y', 'ء': '', 'ئ': 'y', 'ؤ': 'v', 'إ': 'a', 'أ': 'a', 'ة': 'h', 'ك': 'k', 'ي': 'y'
     };
 
     const transliterate = (text: string): string => {
@@ -65,17 +74,18 @@ export async function GET(request: NextRequest) {
 
     const safeFileName = `${safeName}-${id}.pdf`;
 
-    return new NextResponse(Buffer.from(pdfOutput), {
+    return new NextResponse(new Uint8Array(pdfOutput), {
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="${safeFileName}"`,
         'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
         'Cache-Control': 'no-store',
       },
     });
-
   } catch (error) {
-    console.error('خطا در تولید PDF:', error);
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    console.error(`خطا در تولید PDF: ${message}`);
     return NextResponse.json(
       { error: 'خطا در تولید PDF' },
       { status: 500 }
