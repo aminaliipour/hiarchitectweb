@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { resolvePublicSubpath } from '@/lib/runtimePaths';
 import path from 'path';
 import fs from 'fs';
 
 // GET - List all project folders and their info
 export async function GET(request: NextRequest) {
   try {
-    const projectsBaseDir = path.join(process.cwd(), 'public', 'images', 'projects');
+    const projectsBaseDir = resolvePublicSubpath(['images', 'projects'])!;
     
     // Check if projects directory exists
     if (!fs.existsSync(projectsBaseDir)) {

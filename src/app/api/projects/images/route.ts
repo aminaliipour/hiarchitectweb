@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB, Project, ProjectImage, User } from '@/lib/database';
 import { checkAuth } from '../../../lib/auth';
+import { resolvePublicSubpath } from '@/lib/runtimePaths';
 import fs from 'fs';
 import path from 'path';
 
@@ -122,14 +123,18 @@ export async function POST(request: NextRequest) {
 
         // Save image to disk
         const safeProjectFolder = project.slug.replace(/[^a-zA-Z0-9-_]/g, '').toLowerCase();
-        const projectDir = path.join(process.cwd(), 'public', 'images', 'projects', safeProjectFolder);
+        const projectDir = resolvePublicSubpath(['images', 'projects'], safeProjectFolder);
+        if (!projectDir) {
+            return NextResponse.json({ error: 'مسیر پروژه معتبر نیست' }, { status: 400 });
+        }
 
         if (!fs.existsSync(projectDir)) {
             fs.mkdirSync(projectDir, { recursive: true });
         }
 
         const buffer = Buffer.from(await image.arrayBuffer());
-        const filename = `${Date.now()}-${nextSortOrder}-${image.name}`;
+        const safeImageName = path.basename(image.name).replace(/[^a-zA-Z0-9._-]/g, '_');
+        const filename = `${Date.now()}-${nextSortOrder}-${safeImageName}`;
         const filepath = path.join(projectDir, filename);
 
         fs.writeFileSync(filepath, buffer);
@@ -208,8 +213,8 @@ export async function DELETE(request: NextRequest) {
 
         // Try to delete physical file
         try {
-            const imagePath = path.join(process.cwd(), 'public', image.image_url);
-            if (fs.existsSync(imagePath)) {
+            const imagePath = image.image_url ? resolvePublicSubpath([], image.image_url) : null;
+            if (imagePath && fs.existsSync(imagePath)) {
                 fs.unlinkSync(imagePath);
             }
         } catch (fileError) {

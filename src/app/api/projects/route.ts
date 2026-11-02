@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB, Project, ProjectCategory, ProjectImage, User } from '@/lib/database';
 import { checkAuth } from '../../lib/auth';
+import { resolvePublicSubpath } from '@/lib/runtimePaths';
 import fs from 'fs';
 import path from 'path';
 import mongoose from 'mongoose';
@@ -219,7 +220,10 @@ export async function POST(request: NextRequest) {
       try {
         // Create safe folder name from project slug
         const safeProjectFolder = slug.replace(/[^a-zA-Z0-9-_]/g, '').toLowerCase();
-        const projectDir = path.join(process.cwd(), 'public', 'images', 'projects', safeProjectFolder);
+        const projectDir = resolvePublicSubpath(['images', 'projects'], safeProjectFolder);
+        if (!projectDir) {
+          throw new Error('Invalid project directory');
+        }
 
         if (!fs.existsSync(projectDir)) {
           fs.mkdirSync(projectDir, { recursive: true });
@@ -232,7 +236,8 @@ export async function POST(request: NextRequest) {
           const image = images[i];
           if (image && image.size > 0) {
             const buffer = Buffer.from(await image.arrayBuffer());
-            const filename = `${Date.now()}-${i + 1}-${image.name}`;
+            const safeImageName = path.basename(image.name).replace(/[^a-zA-Z0-9._-]/g, '_');
+            const filename = `${Date.now()}-${i + 1}-${safeImageName}`;
             const filepath = path.join(projectDir, filename);
 
             fs.writeFileSync(filepath, buffer);
@@ -373,14 +378,19 @@ export async function DELETE(request: NextRequest) {
 
     // Clean up project folder if exists
     const safeProjectFolder = projectSlug.replace(/[^a-zA-Z0-9-_]/g, '').toLowerCase();
-    const projectDir = path.join(process.cwd(), 'public', 'images', 'projects', safeProjectFolder);
+    const projectDir = safeProjectFolder
+      ? resolvePublicSubpath(['images', 'projects'], safeProjectFolder)
+      : null;
 
-    if (fs.existsSync(projectDir)) {
+    if (projectDir && fs.existsSync(projectDir)) {
       try {
         // Remove all files in the directory
         const files = fs.readdirSync(projectDir);
         for (const file of files) {
-          fs.unlinkSync(path.join(projectDir, file));
+          const filePath = resolvePublicSubpath(['images', 'projects'], safeProjectFolder, path.basename(file));
+          if (filePath && fs.statSync(filePath).isFile()) {
+            fs.unlinkSync(filePath);
+          }
         }
         // Remove the directory
         fs.rmdirSync(projectDir);

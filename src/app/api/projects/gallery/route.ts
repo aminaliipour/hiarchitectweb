@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { connectDB, ProjectImage } from '@/lib/database';
+import fs from 'fs';
+import path from 'path';
+import { connectDB, Project, ProjectImage } from '@/lib/database';
+import { checkAuth } from '@/lib/auth';
+import { resolvePublicSubpath } from '@/lib/runtimePaths';
 
 // GET - Get all images for a specific project by slug
 export async function GET(request: NextRequest) {
@@ -17,7 +21,6 @@ export async function GET(request: NextRequest) {
         }
 
         // Find project by slug
-        const { Project } = await import('../../../lib/database');
         const project = await Project.findOne({ slug }).lean() as any;
 
         if (!project) {
@@ -72,6 +75,15 @@ export async function GET(request: NextRequest) {
 // DELETE - Delete an image from project gallery
 export async function DELETE(request: NextRequest) {
     try {
+        try {
+            await checkAuth(request);
+        } catch {
+            return NextResponse.json(
+                { error: 'احراز هویت الزامی است' },
+                { status: 401 }
+            );
+        }
+
         await connectDB();
 
         const { searchParams } = new URL(request.url);
@@ -85,8 +97,16 @@ export async function DELETE(request: NextRequest) {
             );
         }
 
+        const safeFileName = path.basename(filename);
+        const safeSlug = slug.replace(/[^a-zA-Z0-9-_]/g, '').toLowerCase();
+        if (!safeSlug || !safeFileName || safeFileName !== filename) {
+            return NextResponse.json(
+                { error: 'پارامترهای ورودی معتبر نیستند' },
+                { status: 400 }
+            );
+        }
+
         // Find project by slug
-        const { Project } = await import('../../../lib/database');
         const project = await Project.findOne({ slug }).lean();
 
         if (!project) {
@@ -97,7 +117,7 @@ export async function DELETE(request: NextRequest) {
         }
 
         // Build image URL
-        const imageUrl = `/images/projects/${slug}/${filename}`;
+        const imageUrl = `/images/projects/${slug}/${safeFileName}`;
 
         // Find and delete the image record
         const deletedImage = await ProjectImage.findOneAndDelete({
@@ -112,12 +132,10 @@ export async function DELETE(request: NextRequest) {
             );
         }
 
-        // Try to delete physical file
-        const fs = require('fs');
-        const path = require('path');
+        // Try to delete physical file safely inside public/images/projects
         try {
-            const imagePath = path.join(process.cwd(), 'public', imageUrl);
-            if (fs.existsSync(imagePath)) {
+            const imagePath = resolvePublicSubpath(['images', 'projects'], safeSlug, safeFileName);
+            if (imagePath && fs.existsSync(imagePath)) {
                 fs.unlinkSync(imagePath);
             }
         } catch (fileError) {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkAuth } from '../../../lib/auth';
+import { resolvePublicSubpath } from '@/lib/runtimePaths';
 import { connectDB, Project, ProjectImage } from '@/lib/database';
 import mongoose from 'mongoose';
 import fs from 'fs';
@@ -159,9 +160,9 @@ export async function DELETE(
 
     // Delete project images folder
     const safeProjectFolder = project.slug.replace(/[^a-zA-Z0-9-_]/g, '').toLowerCase();
-    const projectDir = path.join(process.cwd(), 'public', 'images', 'projects', safeProjectFolder);
+    const projectDir = safeProjectFolder ? resolvePublicSubpath(['images', 'projects'], safeProjectFolder) : null;
 
-    if (fs.existsSync(projectDir)) {
+    if (projectDir && fs.existsSync(projectDir)) {
       fs.rmSync(projectDir, { recursive: true, force: true });
     }
 

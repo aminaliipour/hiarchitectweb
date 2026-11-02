@@ -1,7 +1,7 @@
 import React from 'react';
 import fs from 'fs';
-import path from 'path';
 import { Document, Page, Text, View, StyleSheet, Font, renderToBuffer } from '@react-pdf/renderer';
+import { resolvePublicSubpath } from './runtimePaths';
 
 const FONT_FAMILY = 'PersianFont';
 
@@ -9,17 +9,11 @@ let fontsRegistered = false;
 let regularFontDataUrl: string | null = null;
 let boldFontDataUrl: string | null = null;
 
-function loadFontAsDataUrl(fileName: string): string {
-  const candidates = [
-    path.join(process.cwd(), 'public', 'fonts', fileName),
-    path.resolve(__dirname, '..', '..', 'public', 'fonts', fileName),
-  ];
-
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      const base64 = fs.readFileSync(candidate).toString('base64');
-      return `data:font/ttf;base64,${base64}`;
-    }
+function loadFontAsDataUrl(fileName: 'Morabba.ttf' | 'Morabba Bold.ttf'): string {
+  const fontPath = resolvePublicSubpath(['fonts'], fileName);
+  if (fontPath && fs.existsSync(fontPath)) {
+    const base64 = fs.readFileSync(fontPath).toString('base64');
+    return `data:font/ttf;base64,${base64}`;
   }
 
   throw new Error(`Font file not found: ${fileName}`);

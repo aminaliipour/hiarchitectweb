@@ -1,26 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import path from 'path';
 import fs from 'fs';
+import { resolvePublicSubpath } from '@/lib/runtimePaths';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { path: string[] } }
+  { params }: { params: Promise<{ path: string[] }> }
 ) {
   try {
-    const imagePath = params.path.join('/');
-    const fullPath = path.join(process.cwd(), 'public', 'images', imagePath);
-    
-    // Security check: ensure the path is within the public/images directory
-    const normalizedPath = path.normalize(fullPath);
-    const publicImagesDir = path.normalize(path.join(process.cwd(), 'public', 'images'));
-    
-    if (!normalizedPath.startsWith(publicImagesDir)) {
+    const { path: pathSegments } = await params;
+
+    // Security check: ensure the path stays strictly within public/images
+    const normalizedPath = resolvePublicSubpath(['images'], ...pathSegments);
+    if (!normalizedPath) {
       return new NextResponse('Forbidden', { status: 403 });
     }
 
     // Check if file exists
     if (!fs.existsSync(normalizedPath)) {
-      console.log(`Image not found: ${normalizedPath}`);
       return new NextResponse('Image not found', { status: 404 });
     }
 
@@ -32,11 +29,11 @@ export async function GET(
 
     // Read the file
     const fileBuffer = fs.readFileSync(normalizedPath);
-    
+
     // Determine content type based on file extension
     const ext = path.extname(normalizedPath).toLowerCase();
     let contentType = 'application/octet-stream';
-    
+
     switch (ext) {
       case '.jpg':
       case '.jpeg':
@@ -61,13 +58,14 @@ export async function GET(
       status: 200,
       headers: {
         'Content-Type': contentType,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
         'Content-Length': fileBuffer.length.toString(),
         'Cache-Control': 'public, max-age=31536000, immutable',
         'Last-Modified': stat.mtime.toUTCString(),
         'ETag': `"${stat.mtime.getTime()}-${stat.size}"`,
       },
     });
-
   } catch (error) {
     console.error('Error serving image:', error);
     return new NextResponse('Internal Server Error', { status: 500 });

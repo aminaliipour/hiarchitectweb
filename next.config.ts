@@ -25,6 +25,15 @@ const nextConfig: NextConfig = {
   
   // External packages that should not be bundled in server components
   serverExternalPackages: ['@react-pdf/renderer'],
+
+  // Exclude large user-uploaded runtime directories from build-time output file tracing
+  outputFileTracingExcludes: {
+    '*': [
+      './public/images/projects/**/*',
+      './public/uploads/**/*',
+      './public/files/**/*',
+    ],
+  },
   
   // Headers for security and cache control
   async headers() {

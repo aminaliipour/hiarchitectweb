@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { resolvePublicSubpath } from '@/lib/runtimePaths';
 import fs from 'fs';
 import path from 'path';
 
 export async function GET() {
   try {
-    const projectsDir = path.join(process.cwd(), 'public', 'images', 'projects');
+    const projectsDir = resolvePublicSubpath(['images', 'projects'])!;
     
     if (!fs.existsSync(projectsDir)) {
       return NextResponse.json({

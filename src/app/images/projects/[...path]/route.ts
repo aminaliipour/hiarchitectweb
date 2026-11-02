@@ -1,26 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { resolvePublicSubpath } from '@/lib/runtimePaths';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
   try {
-    // Await params in Next.js 15
+    // Await params in Next.js 15+
     const { path: pathSegments } = await params;
 
-    // Build the file path from URL segments
-    const urlPath = pathSegments.join('/');
-
-    // Construct full file system path
-    const fullPath = path.join(process.cwd(), 'public', 'images', 'projects', urlPath);
-
-    console.log(`Serving image: ${fullPath}`);
+    // Construct validated file system path strictly inside public/images/projects
+    const fullPath = resolvePublicSubpath(['images', 'projects'], ...pathSegments);
+    if (!fullPath) {
+      return new NextResponse('Forbidden', { status: 403 });
+    }
 
     // Check if file exists
-    if (!fs.existsSync(fullPath)) {
-      console.log(`Image not found: ${fullPath}`);
+    if (!fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
       return new NextResponse('Image not found', { status: 404 });
     }
 
@@ -56,6 +54,8 @@ export async function GET(
       status: 200,
       headers: {
         'Content-Type': contentType,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
         'Cache-Control': 'no-cache, no-store, must-revalidate',
         'Pragma': 'no-cache',
         'Expires': '0',
