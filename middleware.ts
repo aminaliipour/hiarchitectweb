@@ -90,6 +90,8 @@ export const config = {
     '/member/:path*',
     '/images/slides/:path*',
     '/images/projects/:path*',
-    '/api/:path*'
+    // Academy upload/media are excluded: middleware would buffer (and cap at 10MB)
+    // large video uploads, and media responses set their own cache headers.
+    '/api/((?!academy/upload|academy/media).*)'
   ]
 };

@@ -206,6 +206,59 @@ export interface IJourneyMilestone extends Document {
   updated_at: Date;
 }
 
+
+export interface IAcademyMedia {
+  type: 'image' | 'video';
+  url: string;
+  caption?: string;
+}
+
+export interface IAcademyLesson {
+  title: string;
+  duration?: string;
+  description?: string;
+  video_url?: string;
+  is_free: boolean;
+}
+
+export interface IAcademyCourse extends Document {
+  title: string;
+  slug: string;
+  subtitle?: string;
+  description?: string;
+  category?: string;
+  level?: string;
+  instructor?: string;
+  instructor_bio?: string;
+  instructor_image?: string;
+  duration?: string;
+  price?: string;
+  start_date?: string;
+  location?: string;
+  register_url?: string;
+  cover_image?: string;
+  intro_video?: string;
+  outcomes: string[];
+  requirements: string[];
+  gallery: IAcademyMedia[];
+  lessons: IAcademyLesson[];
+  status: 'published' | 'draft';
+  is_featured: boolean;
+  sort_order: number;
+  view_count: number;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface IAcademyEnrollment extends Document {
+  course_id?: mongoose.Types.ObjectId;
+  course_title: string;
+  course_slug?: string;
+  name: string;
+  phone: string;
+  created_at: Date;
+}
+
 // Mongoose Schemas
 const UserSchema = new Schema<IUser>({
   email: { type: String, required: true, unique: true },
@@ -391,6 +444,59 @@ const JourneyMilestoneSchema = new Schema<IJourneyMilestone>({
   updated_at: { type: Date, default: Date.now }
 });
 
+
+const AcademyMediaSchema = new Schema<IAcademyMedia>({
+  type: { type: String, enum: ['image', 'video'], default: 'image' },
+  url: { type: String, required: true },
+  caption: String
+}, { _id: false });
+
+const AcademyLessonSchema = new Schema<IAcademyLesson>({
+  title: { type: String, required: true },
+  duration: String,
+  description: String,
+  video_url: String,
+  is_free: { type: Boolean, default: false }
+}, { _id: false });
+
+const AcademyCourseSchema = new Schema<IAcademyCourse>({
+  title: { type: String, required: true },
+  slug: { type: String, required: true, unique: true },
+  subtitle: String,
+  description: String,
+  category: String,
+  level: String,
+  instructor: String,
+  instructor_bio: String,
+  instructor_image: String,
+  duration: String,
+  price: String,
+  start_date: String,
+  location: String,
+  register_url: String,
+  cover_image: String,
+  intro_video: String,
+  outcomes: { type: [String], default: [] },
+  requirements: { type: [String], default: [] },
+  gallery: { type: [AcademyMediaSchema], default: [] },
+  lessons: { type: [AcademyLessonSchema], default: [] },
+  status: { type: String, enum: ['published', 'draft'], default: 'draft' },
+  is_featured: { type: Boolean, default: false },
+  sort_order: { type: Number, default: 0 },
+  view_count: { type: Number, default: 0 },
+  created_at: { type: Date, default: Date.now },
+  updated_at: { type: Date, default: Date.now }
+});
+
+const AcademyEnrollmentSchema = new Schema<IAcademyEnrollment>({
+  course_id: { type: Schema.Types.ObjectId, ref: 'AcademyCourse' },
+  course_title: { type: String, required: true },
+  course_slug: String,
+  name: { type: String, required: true },
+  phone: { type: String, required: true },
+  created_at: { type: Date, default: Date.now }
+});
+
 // Create indexes
 ProjectSchema.index({ category_id: 1 });
 ProjectSchema.index({ status: 1 });
@@ -410,6 +516,10 @@ RegistrationFormSchema.index({ created_at: -1 });
 RegistrationFormSchema.index({ email: 1 });
 JourneyMilestoneSchema.index({ sort_order: 1 });
 JourneyMilestoneSchema.index({ is_active: 1 });
+AcademyCourseSchema.index({ status: 1, sort_order: 1 });
+AcademyCourseSchema.index({ category: 1 });
+AcademyEnrollmentSchema.index({ created_at: -1 });
+AcademyEnrollmentSchema.index({ course_id: 1, phone: 1 });
 
 // Refresh RegistrationForm model in dev hot-reload if schema was updated
 if (
@@ -429,6 +539,10 @@ export const Member: Model<IMember> = mongoose.models.Member || mongoose.model<I
 export const MemberFile: Model<IMemberFile> = mongoose.models.MemberFile || mongoose.model<IMemberFile>('MemberFile', MemberFileSchema);
 export const RegistrationForm: Model<IRegistrationForm> = mongoose.models.RegistrationForm || mongoose.model<IRegistrationForm>('RegistrationForm', RegistrationFormSchema);
 export const JourneyMilestone: Model<IJourneyMilestone> = mongoose.models.JourneyMilestone || mongoose.model<IJourneyMilestone>('JourneyMilestone', JourneyMilestoneSchema);
+
+export const AcademyCourse: Model<IAcademyCourse> = mongoose.models.AcademyCourse || mongoose.model<IAcademyCourse>('AcademyCourse', AcademyCourseSchema);
+
+export const AcademyEnrollment: Model<IAcademyEnrollment> = mongoose.models.AcademyEnrollment || mongoose.model<IAcademyEnrollment>('AcademyEnrollment', AcademyEnrollmentSchema);
 
 // Legacy type exports for backward compatibility
 export interface User extends IUser { }

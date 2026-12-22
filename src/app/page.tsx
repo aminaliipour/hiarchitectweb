@@ -8,6 +8,8 @@ import Footer from "./components/footer";
 import Navigation from "./components/navigation";
 import LandingOverlay from "./components/landing-overlay";
 import TimelineClient from "./components/timeline-client";
+import HeroButtons from "./components/hero-buttons";
+import AcademyTeaser from "./components/academy-teaser";
 
 export const metadata: Metadata = {
   // ── Core ──────────────────────────────────────────────────────────────────
@@ -104,6 +106,7 @@ export default function Home() {
             <p className="mt-3 text-sm sm:text-base md:text-lg text-[#D4AF37] font-medium tracking-widest drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
               طراحی معماری&nbsp;&nbsp;•&nbsp;&nbsp;دکوراسیون داخلی&nbsp;&nbsp;•&nbsp;&nbsp;نظارت بر اجرا
             </p>
+            <HeroButtons />
           </div>
           <HeroSliderSimple />
         </section>
@@ -116,6 +119,7 @@ export default function Home() {
 
         <TimelineClient />
         <DesignStudio />
+        <AcademyTeaser />
         <Community />
         <Contact />
         <Footer />

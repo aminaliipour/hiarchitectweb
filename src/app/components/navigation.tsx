@@ -2,13 +2,16 @@
 
 import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { Home, Grid, Briefcase, Phone, X, UserPlus } from "lucide-react"
+import { Home, Grid, Briefcase, Phone, X, UserPlus, GraduationCap } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
+import { usePathname } from "next/navigation"
 
 export default function Navigation() {
   const [isOpen, setIsOpen] = useState(false)
   const [scrollPosition, setScrollPosition] = useState(0)
+  const pathname = usePathname()
+  const isHome = pathname === "/"
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -29,6 +32,11 @@ export default function Navigation() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
     if (href.startsWith('#')) {
+      // Section links only exist on the homepage — elsewhere, navigate there
+      if (!isHome) {
+        window.location.href = `/${href}`;
+        return;
+      }
       const element = document.querySelector(href) as HTMLElement;
       if (element) {
         // Add a small delay to allow menu to close
@@ -58,6 +66,7 @@ export default function Navigation() {
     { name: "خانه", icon: <Home className="h-5 w-5" />, href: "#hero" },
     { name: "نمونه پروژه ها", icon: <Grid className="h-5 w-5" />, href: "#projects" },
     { name: "خدمات", icon: <Briefcase className="h-5 w-5" />, href: "#design-studio" },
+    { name: "آکادمی", icon: <GraduationCap className="h-5 w-5" />, href: "/academy", isLink: true, highlight: true },
     { name: "تماس", icon: <Phone className="h-5 w-5" />, href: "#contact" },
     { name: "همکاری", icon: <UserPlus className="h-5 w-5" />, href: "/login", isLink: true },
   ]
@@ -118,10 +127,17 @@ export default function Navigation() {
                     <Link
                       href={item.href}
                       onClick={() => handleMenuItemClick(item)}
-                      className="flex items-center gap-3 rounded-full border border-yellow-500/20 bg-black/70 px-4 py-2 text-white backdrop-blur-md transition-colors hover:bg-yellow-500 hover:text-black w-full"
+                      className={`flex items-center gap-3 rounded-full border px-4 py-2 backdrop-blur-md transition-colors hover:bg-yellow-500 hover:text-black w-full ${
+                        item.highlight
+                          ? "border-yellow-500/60 bg-yellow-500/15 text-yellow-400"
+                          : "border-yellow-500/20 bg-black/70 text-white"
+                      }`}
                     >
                       {item.icon}
                       <span>{item.name}</span>
+                      {item.highlight && (
+                        <span className="mr-auto rounded-full bg-yellow-500 px-2 py-0.5 text-[10px] font-bold text-black">جدید</span>
+                      )}
                     </Link>
                   ) : (
                     <button

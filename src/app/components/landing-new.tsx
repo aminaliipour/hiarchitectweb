@@ -123,7 +123,7 @@ const Landing: React.FC<LandingProps> = ({ onEnter }) => {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.8 }}
               transition={{ delay: 1.8, duration: 0.8 }}
-              className="flex justify-center"
+              className="flex flex-col items-center gap-5"
             >
               <motion.button
                 onClick={handleEnterClick}
@@ -139,6 +139,15 @@ const Landing: React.FC<LandingProps> = ({ onEnter }) => {
               >
                 ورود
               </motion.button>
+              <a
+                href="/academy"
+                onClick={() => sessionStorage.setItem("hasVisited", "true")}
+                className="inline-flex items-center gap-2 rounded-full px-5 py-2 text-base text-gray-300 transition-colors hover:text-yellow-400"
+              >
+                <span className="h-px w-6 bg-yellow-500/60" />
+                ورود به آکادمی های آرشیتکت
+                <span className="h-px w-6 bg-yellow-500/60" />
+              </a>
             </motion.div>
           )}
         </AnimatePresence>

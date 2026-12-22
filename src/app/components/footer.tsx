@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Instagram, Phone, Mail, MapPin, MessageCircle, ArrowUpRight } from "lucide-react";
+import { Instagram, Phone, Mail, MapPin, MessageCircle, ArrowUpRight, GraduationCap } from "lucide-react";
 
 // ── NAP data ─────────────────────────────────────────────────────────────────
 // Keep these values in sync with:
@@ -23,11 +23,12 @@ const NAP = {
 };
 
 const quickLinks = [
-  { label: "خانه",       href: "#hero"         },
-  { label: "پروژه‌ها",   href: "#projects"     },
-  { label: "خدمات",      href: "#design-studio" },
-  { label: "درباره ما",  href: "#timeline"      },
-  { label: "تماس",       href: "#contact"       },
+  { label: "خانه",       href: "/#hero"          },
+  { label: "پروژه‌ها",   href: "/#projects"      },
+  { label: "خدمات",      href: "/#design-studio" },
+  { label: "آکادمی",     href: "/academy"        },
+  { label: "درباره ما",  href: "/#timeline"      },
+  { label: "تماس",       href: "/#contact"       },
 ];
 
 const services = [
@@ -208,12 +209,20 @@ export default function Footer() {
 
             {/* CTA */}
             <a
-              href="#contact"
+              href="/#contact"
               className="mt-8 inline-flex items-center gap-2 rounded border border-[#D4AF37]/40 px-4 py-2.5 text-sm text-[#D4AF37] transition-colors hover:bg-[#D4AF37]/10"
             >
               <Phone className="h-4 w-4" aria-hidden="true" />
               درخواست مشاوره رایگان
             </a>
+
+            <Link
+              href="/academy"
+              className="mt-3 flex w-fit items-center gap-2 rounded bg-[#D4AF37] px-4 py-2.5 text-sm font-bold text-black transition-colors hover:bg-[#F3D77A]"
+            >
+              <GraduationCap className="h-4 w-4" aria-hidden="true" />
+              آکادمی های آرشیتکت
+            </Link>
           </div>
         </div>
       </div>

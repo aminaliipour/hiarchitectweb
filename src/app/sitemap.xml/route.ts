@@ -66,9 +66,10 @@ export async function GET() {
   // ── 2. Try to enrich with database data (with strict timeout) ────────────
   const dbProjectMap = new Map<string, any>();
   const dbImageMap = new Map<string, any[]>(); // projectId → images[]
+  let academyCourses: any[] = [];
 
   try {
-    const { connectDB, Project, ProjectImage } = await import('@/lib/database');
+    const { connectDB, Project, ProjectImage, AcademyCourse } = await import('@/lib/database');
 
     await Promise.race([
       (async () => {
@@ -94,6 +95,10 @@ export async function GET() {
           if (!dbImageMap.has(pid)) dbImageMap.set(pid, []);
           dbImageMap.get(pid)!.push(img);
         }
+
+        academyCourses = await AcademyCourse.find({ status: 'published' })
+          .select('slug title cover_image updated_at')
+          .lean();
       })(),
       new Promise<never>((_, reject) =>
         setTimeout(
@@ -116,6 +121,13 @@ export async function GET() {
       lastmod: currentDate,
       changefreq: 'daily',
       priority: '1.0',
+      images: [],
+    },
+    {
+      url: `${BASE_URL}/academy`,
+      lastmod: currentDate,
+      changefreq: 'weekly',
+      priority: '0.9',
       images: [],
     },
     {
@@ -180,10 +192,20 @@ export async function GET() {
     };
   });
 
-  const allPages = [...staticPages, ...projectPages];
+  const academyPages: PageEntry[] = academyCourses.map((c: any) => ({
+    url: `${BASE_URL}/academy/${encodeURIComponent(c.slug)}`,
+    lastmod: c.updated_at ? new Date(c.updated_at).toISOString().split('T')[0] : currentDate,
+    changefreq: 'weekly',
+    priority: '0.8',
+    images: c.cover_image
+      ? [{ loc: c.cover_image.startsWith('http') ? c.cover_image : `${BASE_URL}${c.cover_image}`, title: c.title, caption: `دوره ${c.title} - آکادمی های آرشیتکت` }]
+      : [],
+  }));
+
+  const allPages = [...staticPages, ...projectPages, ...academyPages];
 
   // ── 4. Generate XML ───────────────────────────────────────────────────────
-  const hasImages = projectPages.some(p => p.images.length > 0);
+  const hasImages = [...projectPages, ...academyPages].some(p => p.images.length > 0);
 
   let xmlUrls = '';
   for (const page of allPages) {
