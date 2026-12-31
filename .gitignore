@@ -102,3 +102,5 @@ temp-uploads/
 *-local.*
 *-dev.*
 *-prod.*
+
+/public/files/
